@@ -134,7 +134,7 @@ class InTimeSubscribeLogPageState extends State<InTimeSubscribeLogPage>
 
   @override
   void onLazyLoad() {
-    alwaysAuthScroll = SpUtil.getBool(spLogAutoJump2Bottom, defValue: true);
+    alwaysAuthScroll = SpUtil.getBool(spLogAutoJump2Bottom, defValue: false);
     if (widget.needTimer) {
       _timer = Timer.periodic(const Duration(seconds: 2), (timer) {
         getLogData();

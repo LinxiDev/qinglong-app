@@ -422,7 +422,7 @@ class _SettingPageState extends ConsumerState<SettingPage> {
                                 .primaryColor,
                             value: SpUtil.getBool(
                               spLogAutoJump2Bottom,
-                              defValue: true,
+                              defValue: false,
                             ),
                             onChanged: (open) async {
                               await SpUtil.putBool(spLogAutoJump2Bottom, open);
