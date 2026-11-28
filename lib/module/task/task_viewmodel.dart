@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:qinglong_app/base/base_viewmodel.dart';
 import 'package:qinglong_app/base/http/http.dart';
 import 'package:qinglong_app/base/single_account_page.dart';
+import 'package:qinglong_app/base/sp_const.dart';
 import 'package:qinglong_app/module/home/system_bean.dart';
+import 'package:qinglong_app/module/home/version_history_bean.dart';
 import 'package:qinglong_app/module/task/task_bean.dart';
 import 'package:qinglong_app/utils/extension.dart';
+import 'package:qinglong_app/utils/sp_utils.dart';
 
 import '../../main.dart';
 
@@ -25,7 +30,66 @@ class TaskViewModel extends BaseViewModel {
 
   @override
   void retry(BuildContext context, {bool showLoading = true}) {
-    loadData(context, showLoading);
+    _retryWithVersionRefresh(context, showLoading);
+  }
+
+  /// 重试前先刷新面板版本：启动时 /api/system 失败会把版本置为「未知」，
+  /// 只重拉任务列表仍会走错接口，必须先把版本探测回来。
+  Future<void> _retryWithVersionRefresh(
+    BuildContext context,
+    bool showLoading,
+  ) async {
+    await _refreshSystemVersion(context);
+    if (!context.mounted) {
+      return;
+    }
+    if (!_hasKnownVersion(context)) {
+      failed("获取版本号失败，请重试", notify: true);
+      return;
+    }
+    await loadData(context, showLoading);
+  }
+
+  bool _hasKnownVersion(BuildContext context) {
+    final int accountIndex = SingleAccountPageState.of(context)?.index ?? 0;
+    if (!getIt.isRegistered<SystemBean>(
+      instanceName: accountIndex.toString(),
+    )) {
+      return false;
+    }
+    return getIt<SystemBean>(instanceName: accountIndex.toString())
+            .versionCode >
+        0;
+  }
+
+  Future<bool> _refreshSystemVersion(BuildContext context) async {
+    try {
+      final response = await SingleAccountPageState.ofApi(context).system();
+      if (!context.mounted) {
+        return false;
+      }
+      final String? version = response.bean?.version;
+      if (!response.success || version == null || version.isEmpty) {
+        return false;
+      }
+      SingleAccountPageState.of(context)?.registerSystemBean(version, true);
+      // 同步历史，避免下次启动再次沿用错误版本
+      final String? host = SingleAccountPageState.ofUserInfo(context).host;
+      if (host != null && host.isNotEmpty) {
+        final String raw = SpUtil.getString(
+          spVersioCodeHistory,
+          defValue: "[]",
+        );
+        final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
+        list.removeWhere((e) => e is Map && e["host"] == host);
+        list.add(VersionHistoryBean(host: host, version: version).toJson());
+        SpUtil.putString(spVersioCodeHistory, jsonEncode(list));
+      }
+      return true;
+    } catch (e) {
+      logger.e(e);
+      return false;
+    }
   }
 
   bool runAllTasked = false;
@@ -82,6 +146,14 @@ class TaskViewModel extends BaseViewModel {
     }
   }
 
+  /// 任务列表失败文案：服务端有明确提示时保留，空提示才兜底
+  String _taskListMessage(String? message) {
+    if (message == null || message.isEmpty) {
+      return "获取任务列表失败，请重试";
+    }
+    return message;
+  }
+
   Future<void> loadData(
     BuildContext context, [
     isLoading = true,
@@ -106,14 +178,26 @@ class TaskViewModel extends BaseViewModel {
       }
       return;
     }
+    final SystemBean systemBean = getIt<SystemBean>(
+      instanceName: accountIndex.toString(),
+    );
+    if (systemBean.versionCode == 0) {
+      // 版本未知时不猜接口形态，提示用户重试；重试会先刷新 /api/system
+      tabLoading = false;
+      const String message = "获取版本号失败，请重试";
+      if (currentTab == 0) {
+        failed(message, notify: true);
+      } else {
+        failToast(message, notify: true);
+      }
+      return;
+    }
     if (isLoading && list.isEmpty) {
       loading(notify: true);
     }
     final int requestSeq = ++_requestSeq;
 
-    if (getIt<SystemBean>(
-      instanceName: (SingleAccountPageState.of(context)?.index ?? 0).toString(),
-    ).isUpperVersion2_13_9()) {
+    if (systemBean.isUpperVersion2_13_9()) {
       var temp = await SingleAccountPageState.ofApi(context).crons2_13_09(
         page: 1,
         size: pageSize,
@@ -159,11 +243,12 @@ class TaskViewModel extends BaseViewModel {
       } else {
         list.clear();
         tabLoading = false;
+        final String message = _taskListMessage(temp.message);
         if (currentTab == 0) {
-          failed(temp.message, notify: true);
+          failed(message, notify: true);
         } else {
           // 切 Tab 失败时保留状态栏，仅提示错误
-          failToast(temp.message, notify: true);
+          failToast(message, notify: true);
         }
       }
     } else {
@@ -193,10 +278,11 @@ class TaskViewModel extends BaseViewModel {
       } else {
         list.clear();
         tabLoading = false;
+        final String message = _taskListMessage(result.message);
         if (currentTab == 0) {
-          failed(result.message, notify: true);
+          failed(message, notify: true);
         } else {
-          failToast(result.message, notify: true);
+          failToast(message, notify: true);
         }
       }
     }
@@ -262,7 +348,7 @@ class TaskViewModel extends BaseViewModel {
       success();
     } else {
       hasMore = false;
-      failed(temp.message, notify: true);
+      failed(_taskListMessage(temp.message), notify: true);
     }
   }
 

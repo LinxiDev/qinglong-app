@@ -301,7 +301,7 @@ class Http {
         return HttpResponse<T>(
           success: false,
           code: -1000,
-          message: "json解析失败",
+          message: "数据格式异常，请检查版本号",
         );
       }
     } else {

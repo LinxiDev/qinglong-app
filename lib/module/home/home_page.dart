@@ -98,18 +98,11 @@ class HomePageState extends ConsumerState<HomePage> {
       String? version = getCurrentVersion(host);
 
       if (version == null || version.isEmpty) {
-        "获取版本号失败，请前往应用设置中添加".toast();
-        if (context.mounted) {
-          updateVersionHistory(
-            VersionHistoryBean(
-              host: SingleAccountPageState.ofUserInfo(context).host,
-              version: "2.10.13",
-            ),
-          );
-        }
+        // 不写死旧版本：标记为未知，任务页重试时会重新拉取 /api/system
+        "获取版本号失败，请重试".toast();
         if (context.mounted) {
           SingleAccountPageState.of(context)
-              ?.registerSystemBean(bean.bean?.version ?? "2.10.13", false);
+              ?.registerSystemBean(bean.bean?.version ?? "未知", false);
         }
         updateSystemBean();
         return;
