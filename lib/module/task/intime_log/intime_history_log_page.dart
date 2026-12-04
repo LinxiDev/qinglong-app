@@ -87,9 +87,9 @@ class InTimeHistoryLogPageState extends State<InTimeHistoryLogPage>
                       final String name =
                           "${DateTime.now().millisecondsSinceEpoch}_"
                           "${widget.title.split("/").last}";
-                      await FileUtil(0)
+                      final String savedPath = await FileUtil(0)
                           .writeDownloadFile(name, response.bean ?? "");
-                      "已写入qinglong_app文件夹下,文件名$name".toast2();
+                      "已保存到 $savedPath,文件名$name".toast2();
                     } else {
                       (response.message ?? "下载失败").toast();
                     }

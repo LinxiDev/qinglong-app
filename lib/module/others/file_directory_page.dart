@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -47,25 +48,7 @@ class _FileDirectoryPageState extends ConsumerState<FileDirectoryPage> {
                   ),
                 );
               } else {
-                try {
-                  String content = await File(paths[index]).readAsString();
-                  if (context.mounted) {
-                    Navigator.of(context).push(
-                      CupertinoPageRoute(
-                        builder: (context) => ScriptCodeDetailPage(
-                          title: paths[index]
-                              .replaceAll(widget.path, "")
-                              .replaceAll("/", ""),
-                          content: content,
-                          absPath: paths[index],
-                          canRestore: true,
-                        ),
-                      ),
-                    );
-                  }
-                } catch (e) {
-                  e.toString().toast();
-                }
+                await _openTextFile(paths[index]);
               }
             },
             contentPadding: const EdgeInsets.symmetric(
@@ -90,6 +73,44 @@ class _FileDirectoryPageState extends ConsumerState<FileDirectoryPage> {
         },
       ),
     );
+  }
+
+  /// 只预览文本文件：二进制/超大/不可读文件给出可理解提示，避免抛原始异常
+  Future<void> _openTextFile(String path) async {
+    try {
+      final File file = File(path);
+      final int length = await file.length();
+      if (length > 5 * 1024 * 1024) {
+        "文件过大，暂不支持预览".toast();
+        return;
+      }
+      final List<int> bytes = await file.readAsBytes();
+      String content;
+      try {
+        content = utf8.decode(bytes);
+      } on FormatException {
+        "该文件不支持预览".toast();
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).push(
+        CupertinoPageRoute(
+          builder: (context) => ScriptCodeDetailPage(
+            title: path.replaceAll(widget.path, "").replaceAll("/", ""),
+            content: content,
+            absPath: path,
+            canRestore: true,
+          ),
+        ),
+      );
+    } on FileSystemException {
+      "文件读取失败，请检查文件是否可访问".toast();
+    } catch (e) {
+      debugPrint("文件读取失败: $e");
+      "文件读取失败".toast();
+    }
   }
 
   void readFiles() async {

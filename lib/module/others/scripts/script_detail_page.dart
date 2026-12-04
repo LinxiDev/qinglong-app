@@ -242,8 +242,9 @@ class ScriptDetailPageState extends ConsumerState<ScriptDetailPage>
         onTap: () async {
           try {
             String name = "${Random().nextInt(40000)}_${widget.title}";
-            await FileUtil(0).writeDownloadFile(name, content ?? "");
-            "已写入qinglong_app文件夹下,文件名$name".toast2();
+            final String savedPath = await FileUtil(0)
+                .writeDownloadFile(name, content ?? "");
+            "已保存到 $savedPath,文件名$name".toast2();
           } catch (e) {
             e.toString().toast();
           }

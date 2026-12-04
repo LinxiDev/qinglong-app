@@ -843,26 +843,35 @@ class _IcloudPageState extends ConsumerState<IcloudPage>
                       controller: controller,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        hintText: "",
+                        isDense: true,
+                        filled: true,
+                        fillColor: ref
+                            .watch(themeProvider)
+                            .themeColor
+                            .settingBgColor(),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                        ),
                         border: OutlineInputBorder(
                           borderSide: BorderSide(
-                            color: ref
-                                .watch(themeProvider)
-                                .themeColor
-                                .title2Color(),
+                            // 与日志设置弹窗保持一致：柔和描边
+                            color:
+                                ref.watch(themeProvider).themeMode == modeDark
+                                ? const Color(0xff666666)
+                                : const Color(0xffe4e4e4),
                             width: 1,
                           ),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderSide: BorderSide(
-                            color: ref
-                                .watch(themeProvider)
-                                .themeColor
-                                .title2Color(),
+                            color:
+                                ref.watch(themeProvider).themeMode == modeDark
+                                ? const Color(0xff666666)
+                                : const Color(0xffe4e4e4),
                             width: 1,
                           ),
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                       autofocus: false,

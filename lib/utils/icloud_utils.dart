@@ -10,6 +10,7 @@ import 'package:qinglong_app/base/userinfo_viewmodel.dart';
 import 'package:qinglong_app/main.dart';
 import 'package:qinglong_app/module/env/env_bean.dart';
 import 'package:qinglong_app/utils/extension.dart';
+import 'package:qinglong_app/utils/public_download.dart';
 import 'package:qinglong_app/utils/sp_utils.dart';
 import 'package:qinglong_app/utils/utils.dart';
 import 'package:path/path.dart' as path;
@@ -449,19 +450,38 @@ class FileUtil {
     return f;
   }
 
-  Future<File> writeDownloadFile(String suffix, String content) async {
-    final path = await downloadFilePath;
-    File f;
+  /// 下载文本文件，返回展示给用户的保存位置。
+  /// Android 优先写公共「下载/qinglong」（MediaStore，无需权限）。
+  Future<String> writeDownloadFile(String suffix, String content) async {
     if (Platform.isAndroid) {
-      f = File('$path/qinglong_app/$downloadFiles/$suffix');
-    } else {
-      f = File('$path/$downloadFiles/$suffix');
+      String? saved;
+      try {
+        saved = await PublicDownload.save(suffix, content);
+      } catch (_) {
+        // 低版本/权限不足时回退旧目录，避免下载失败
+        saved = null;
+      }
+      if (saved != null) {
+        return saved;
+      }
+      // MediaStore 不可用时回退到应用专属目录
+      final path = await downloadFilePath;
+      final File fallback = File('$path/qinglong_app/$downloadFiles/$suffix');
+      if (fallback.existsSync()) {
+        fallback.deleteSync();
+      }
+      await fallback.create(recursive: true);
+      await fallback.writeAsString(content);
+      return fallback.parent.path;
     }
+    final path = await downloadFilePath;
+    final File f = File('$path/$downloadFiles/$suffix');
     if (f.existsSync()) {
       f.deleteSync();
     }
     await f.create(recursive: true);
-    return f.writeAsString(content);
+    await f.writeAsString(content);
+    return "文件App/青龙客户端/$downloadFiles";
   }
 
   Future<File> writeSubscribe(String content) async {
