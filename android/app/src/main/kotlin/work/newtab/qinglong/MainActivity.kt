@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -86,10 +87,25 @@ class MainActivity : FlutterFragmentActivity() {
         return "下载/$subDir"
     }
 
+    /**
+     * MediaStore 会在「扩展名对应的 MIME 主扩展名不一致」时自动补扩展名，
+     * 例如 .py 配 text/plain 会变成 .py.txt。
+     * 这里优先使用与扩展名匹配的 MIME；匹配不上时用无扩展映射的自定义类型，
+     * 保证文件名原样保存。
+     */
     private fun mimeTypeOf(fileName: String): String {
-        return when (fileName.substringAfterLast('.', "").lowercase()) {
-            "json" -> "application/json"
-            else -> "text/plain"
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        if (ext.isEmpty()) {
+            return "application/octet-stream"
         }
+        val map = MimeTypeMap.getSingleton()
+        val mime = map.getMimeTypeFromExtension(ext)
+        if (!mime.isNullOrEmpty()) {
+            val canonicalExt = map.getExtensionFromMimeType(mime)
+            if (canonicalExt.equals(ext, ignoreCase = true)) {
+                return mime
+            }
+        }
+        return "application/x-qinglong"
     }
 }
