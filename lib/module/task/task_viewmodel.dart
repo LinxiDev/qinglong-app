@@ -327,7 +327,7 @@ class TaskViewModel extends BaseViewModel {
   }
 
   Future<void> loadMore(BuildContext context) async {
-    if (loadingMore || !hasMore || currentTab == 2) {
+    if (loadingMore || !hasMore) {
       return;
     }
     if (!_supportsServerFilters) {

@@ -109,8 +109,11 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
     return bean == null || bean.versionCode == 0 || bean.versionCode >= minCode;
   }
 
-  /// GET /system/update-status 仅面板 v2.24+ 提供
-  bool get _supportsUpdateStatus => _supportsVersion(22400);
+  /// GET /system/update-status 仅面板 v2.24+ 提供；版本未知时不轮询
+  bool get _supportsUpdateStatus {
+    final SystemBean? bean = _systemBean;
+    return bean != null && bean.versionCode >= 22400;
+  }
 
   /// 拉一次升级任务状态
   Future<void> _fetchStatus({bool silent = false}) async {

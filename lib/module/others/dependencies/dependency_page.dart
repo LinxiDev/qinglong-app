@@ -571,11 +571,22 @@ class DependcyPageState extends ConsumerState<DependencyPage>
                     SingleAccountPageState.ofApi(context)
                         .cancelDependency(validIds)
                         .then((response) {
-                          if (!context.mounted) {
+                          if (!mounted) {
                             return;
                           }
                           if (response.success) {
                             "已发送取消指令".toast();
+                            ref
+                                .read(
+                                  SingleAccountPageState.ofDependencyProvider(
+                                    context,
+                                  )(getProviderName(context)).notifier,
+                                )
+                                .loadData(
+                                  context,
+                                  types[_tabController!.index].name
+                                      .toLowerCase(),
+                                );
                           } else {
                             (response.message ?? "取消失败").toast();
                           }
