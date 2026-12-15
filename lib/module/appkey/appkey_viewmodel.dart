@@ -73,44 +73,63 @@ class AppKeyViewModel extends BaseViewModel {
     }
   }
 
+  /// 应用密钥权限范围，与青龙官方前端 config.ts 的 scopes 保持一致。
+  static const Map<String, String> scopeLabels = <String, String>{
+    "crons": "定时任务",
+    "crons:read": "定时任务（只读）",
+    "envs": "环境变量",
+    "envs:read": "环境变量（只读）",
+    "subscriptions": "订阅管理",
+    "subscriptions:read": "订阅管理（只读）",
+    "configs": "配置文件",
+    "configs:read": "配置文件（只读）",
+    "scripts": "脚本管理",
+    "scripts:read": "脚本（只读）",
+    "logs": "日志管理",
+    "logs:read": "日志管理（只读）",
+    "dependencies": "依赖管理",
+    "dependencies:read": "依赖管理（只读）",
+    "system": "系统信息",
+    "dashboard": "仪表盘",
+    "dashboard:read": "仪表盘（只读）",
+  };
+
+  static const Map<String, String> _scopeKeysByLabel = <String, String>{
+    "定时任务": "crons",
+    "定时任务（只读）": "crons:read",
+    "环境变量": "envs",
+    "环境变量（只读）": "envs:read",
+    "订阅管理": "subscriptions",
+    "订阅管理（只读）": "subscriptions:read",
+    "配置文件": "configs",
+    "配置文件（只读）": "configs:read",
+    "脚本管理": "scripts",
+    "脚本（只读）": "scripts:read",
+    "日志管理": "logs",
+    "日志管理（只读）": "logs:read",
+    "依赖管理": "dependencies",
+    "依赖管理（只读）": "dependencies:read",
+    "系统信息": "system",
+    "仪表盘": "dashboard",
+    "仪表盘（只读）": "dashboard:read",
+  };
+
   static List<String> getScopeNames(List<dynamic>? scopeKeys) {
-    //"crons","envs","configs","scripts","logs","dependencies","system"
-    //配置文件脚本管理环境变量任务日志
-    Map<String, String> keyMaps = {
-      "crons": "定时任务",
-      "envs": "环境变量",
-      "configs": "配置文件",
-      "scripts": "脚本管理",
-      "logs": "任务日志",
-      "dependencies": "依赖管理",
-      "system": "系统信息",
-    };
-
-    List<String> result = [];
-
     if (scopeKeys == null) return [];
-    result.addAll(scopeKeys.map((e) => keyMaps[e.toString()] ?? "").toList());
-
-    return result;
+    return scopeKeys
+        .map((dynamic e) {
+          final String key = e.toString();
+          return scopeLabels[key] ?? key;
+        })
+        .where((String e) => e.isNotEmpty)
+        .toList();
   }
 
   static List<String> getScopeKeys(List<String> scopeNames) {
-    //"crons","envs","configs","scripts","logs","dependencies","system"
-    //配置文件脚本管理环境变量任务日志
-    Map<String, String> keyMaps = {
-      "定时任务": "crons",
-      "环境变量": "envs",
-      "配置文件": "configs",
-      "脚本管理": "scripts",
-      "任务日志": "logs",
-      "依赖管理": "dependencies",
-      "系统信息": "system",
-    };
-
-    List<String> result = [];
-
-    result.addAll(scopeNames.map((e) => keyMaps[e.toString()] ?? "").toList());
-
-    return result;
+    // 未知名称按原始 scope key 保留，兼容面板新增但 App 尚未内置中文名的权限
+    return scopeNames
+        .map((String e) => _scopeKeysByLabel[e] ?? e)
+        .where((String e) => e.isNotEmpty)
+        .toList();
   }
 }

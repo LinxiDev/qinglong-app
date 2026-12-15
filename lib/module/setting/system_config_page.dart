@@ -10,10 +10,12 @@ import 'package:qinglong_app/base/ql_app_bar.dart';
 import 'package:qinglong_app/base/single_account_page.dart';
 import 'package:qinglong_app/base/theme.dart';
 import 'package:qinglong_app/base/ui/loading_widget.dart';
+import 'package:qinglong_app/base/ui/option_picker_sheet.dart';
 import 'package:qinglong_app/utils/extension.dart';
 
 import '../../main.dart';
 import '../home/system_bean.dart';
+import 'system_option_options.dart';
 
 /// 系统配置细分项（对齐青龙官方 PUT /system/config/* 接口）。
 ///
@@ -36,11 +38,12 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
   final TextEditingController _nodeMirrorController = TextEditingController();
   final TextEditingController _pythonMirrorController = TextEditingController();
   final TextEditingController _linuxMirrorController = TextEditingController();
-  final TextEditingController _timezoneController = TextEditingController();
   final TextEditingController _panelTitleController = TextEditingController();
-  final TextEditingController _langController = TextEditingController();
   final TextEditingController _logFrequencyController = TextEditingController();
   final TextEditingController _sshKeyController = TextEditingController();
+
+  String _timezone = "";
+  String _lang = "";
 
   int? availableCpus;
   int? effectiveConcurrency;
@@ -71,9 +74,7 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
     _nodeMirrorController.dispose();
     _pythonMirrorController.dispose();
     _linuxMirrorController.dispose();
-    _timezoneController.dispose();
     _panelTitleController.dispose();
-    _langController.dispose();
     _logFrequencyController.dispose();
     _sshKeyController.dispose();
     super.dispose();
@@ -113,9 +114,9 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
           _nodeMirrorController.text = data["nodeMirror"]?.toString() ?? "";
           _pythonMirrorController.text = data["pythonMirror"]?.toString() ?? "";
           _linuxMirrorController.text = data["linuxMirror"]?.toString() ?? "";
-          _timezoneController.text = data["timezone"]?.toString() ?? "";
+          _timezone = data["timezone"]?.toString() ?? "";
           _panelTitleController.text = data["panelTitle"]?.toString() ?? "";
-          _langController.text = data["lang"]?.toString() ?? "";
+          _lang = data["lang"]?.toString() ?? "";
           _logFrequencyController.text =
               data["logRemoveFrequency"]?.toString() ?? "";
           _sshKeyController.text = data["globalSshKey"]?.toString() ?? "";
@@ -221,10 +222,8 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
       await put(21700, "linux-mirror", {
         "linuxMirror": _linuxMirrorController.text.trim(),
       });
-      await put(21802, "timezone", {
-        "timezone": _timezoneController.text.trim(),
-      });
-      await put(22100, "lang", {"lang": _langController.text.trim()});
+      await put(21802, "timezone", {"timezone": _timezone.trim()});
+      await put(22100, "lang", {"lang": _lang.trim()});
       await put(21700, "log-remove-frequency", {
         "logRemoveFrequency": int.tryParse(logFrequencyText),
       });
@@ -371,17 +370,17 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
                           maxLength: 100,
                         ),
                         _divider(dark),
-                        _buildField(
+                        _buildPickerField(
                           title: "面板语言",
-                          hint: "zh 或 en",
-                          controller: _langController,
-                          maxLength: 10,
+                          value: _panelLanguageLabel(_lang),
+                          onTap: _pickLanguage,
                         ),
                         _divider(dark),
-                        _buildField(
+                        _buildPickerField(
                           title: "时区",
+                          value: _timezone,
                           hint: "如 Asia/Shanghai",
-                          controller: _timezoneController,
+                          onTap: _pickTimezone,
                         ),
                         _divider(dark),
                         _buildField(
@@ -505,6 +504,117 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
         thickness: 0.5,
         color: dark ? const Color(0xFF2E2E31) : const Color(0xFFECEEF1),
       ),
+    );
+  }
+
+  String _panelLanguageLabel(String value) {
+    for (final PanelLanguageOption option in kPanelLanguageOptions) {
+      if (option.value == value) return option.label;
+    }
+    return value.isEmpty ? "跟随系统" : value;
+  }
+
+  Future<void> _pickTimezone() async {
+    final List<OptionPickerItem> options = kQinglongTimezones
+        .map((String timezone) => OptionPickerItem(timezone, timezone))
+        .toList();
+    if (_timezone.isNotEmpty && !kQinglongTimezones.contains(_timezone)) {
+      options.insert(0, OptionPickerItem(_timezone, "$_timezone（当前值）"));
+    }
+    final String? selected = await showOptionPickerSheet(
+      context,
+      title: "选择时区",
+      options: options,
+      selectedValue: _timezone,
+      searchHint: "搜索时区，如 Asia/Shanghai",
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _timezone = selected;
+    });
+  }
+
+  Future<void> _pickLanguage() async {
+    final List<OptionPickerItem> options = kPanelLanguageOptions
+        .map(
+          (PanelLanguageOption option) =>
+              OptionPickerItem(option.value, option.label),
+        )
+        .toList();
+    if (_lang.isNotEmpty &&
+        !kPanelLanguageOptions.any(
+          (PanelLanguageOption option) => option.value == _lang,
+        )) {
+      options.add(OptionPickerItem(_lang, "$_lang（当前值）"));
+    }
+    final String? selected = await showOptionPickerSheet(
+      context,
+      title: "选择面板语言",
+      options: options,
+      selectedValue: _lang,
+      searchable: false,
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _lang = selected;
+    });
+  }
+
+  Widget _buildPickerField({
+    required String title,
+    required String value,
+    required VoidCallback onTap,
+    String? hint,
+  }) {
+    final ThemeColors themeColor = ref.watch(themeProvider).themeColor;
+    final bool empty = value.isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: themeColor.titleColor(),
+          ),
+        ),
+        const SizedBox(height: 6),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: InputDecorator(
+            decoration: const InputDecoration(isDense: true),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    empty ? (hint ?? "") : value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: empty
+                          ? themeColor.descColor()
+                          : themeColor.titleColor(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  CupertinoIcons.chevron_down,
+                  size: 16,
+                  color: themeColor.descColor(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

@@ -142,7 +142,12 @@ class _PushSettingPageState extends ConsumerState<PushSettingPage> {
                                                           String
                                                         >(
                                                           value: v,
-                                                          child: Text(v),
+                                                          child: Text(
+                                                            getPushItemLabel(
+                                                              e.key,
+                                                              v,
+                                                            ),
+                                                          ),
                                                         ),
                                                   )
                                                   .toList(),
@@ -385,6 +390,20 @@ class _PushSettingPageState extends ConsumerState<PushSettingPage> {
           "tip": '推送渠道，支持 wechat/app/sms/mail/webhook/dingtalk/feishu/wechat_work/clawbot/qqbot，默认 wechat',
         },
         {"label": 'wpushTopicCode', "tip": '可选，Topic 广播编码'},
+      ],
+      "opush": [
+        {
+          "label": 'opushKey',
+          "tip": 'Opush 的推送 key 或完整推送地址，在 Opush App 或 https://app.opu.sh 获取，例如：https://opu.sh/XXXXXXXX',
+          "required": true,
+        },
+        {"label": 'opushGroup', "tip": 'Opush 推送消息的分组，可选'},
+        {
+          "label": 'opushLevel',
+          "tip":
+              'Opush 推送消息的级别：active、timeSensitive、passive、critical，默认 active',
+        },
+        {"label": 'opushUrl', "tip": 'Opush 推送消息的跳转 URL，可选'},
       ],
       "chat": [
         {
@@ -660,6 +679,7 @@ String getNameByKey(String key) {
     "wxPusherSpt": "WxPusher(极简推送SPT-推荐)",
     "openiLink": "OpeniLink",
     "wpush": "WPUSH",
+    "opush": "Opush",
     "chat": "群晖chat",
     "email": "邮箱",
     "lark": "飞书机器人",
@@ -669,4 +689,17 @@ String getNameByKey(String key) {
     "closed": "已关闭",
   };
   return names[key] ?? "已关闭";
+}
+
+/// 通知配置中部分字段的枚举值需要按官方前端显示中文标签，
+/// 提交时仍使用原始枚举值（如 room / contact）。
+String getPushItemLabel(String fieldKey, String value) {
+  if (fieldKey == "aibotkType") {
+    const Map<String, String> labels = <String, String>{
+      "room": "群聊",
+      "contact": "好友",
+    };
+    return labels[value] ?? value;
+  }
+  return value;
 }

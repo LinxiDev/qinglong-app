@@ -9,6 +9,7 @@ import 'package:qinglong_app/base/theme.dart';
 import 'package:qinglong_app/utils/extension.dart';
 
 import '../../code_editor/editor.dart';
+import 'script_language.dart';
 
 class ScriptAddPage extends ConsumerStatefulWidget {
   final String title;
@@ -24,6 +25,7 @@ class _ScriptAddPageState extends ConsumerState<ScriptAddPage> {
   late String result;
   FocusNode focusNode = FocusNode();
   late String preResult;
+  late String language;
 
   late CodeMirrorOptions options;
   EditorController? controller;
@@ -35,10 +37,8 @@ class _ScriptAddPageState extends ConsumerState<ScriptAddPage> {
 
   @override
   void initState() {
-    options = CodeMirrorOptions().copyWith(
-      readOnly: false,
-      mode: getLanguageType(widget.title),
-    );
+    language = getLanguageType(widget.title);
+    options = CodeMirrorOptions().copyWith(readOnly: false, mode: language);
     result = "## created by 青龙客户端 ${DateTime.now().toString()}\n\n";
     preResult = result;
     super.initState();
@@ -46,6 +46,19 @@ class _ScriptAddPageState extends ConsumerState<ScriptAddPage> {
 
   String getLanguageType(String title) {
     return languageModeForFileName(title);
+  }
+
+  Future<void> _pickLanguage() async {
+    final String? selected = await showScriptLanguagePicker(context, language);
+    if (selected == null || !mounted || selected == language) {
+      return;
+    }
+    final CodeMirrorOptions updated = options.copyWith(mode: selected);
+    setState(() {
+      language = selected;
+      options = updated;
+    });
+    controller?.setOptions(updated);
   }
 
   @override
@@ -94,6 +107,34 @@ class _ScriptAddPageState extends ConsumerState<ScriptAddPage> {
         },
         title: '新增${widget.title}',
         actions: [
+          CupertinoButton(
+            color: Colors.transparent,
+            padding: EdgeInsets.zero,
+            onPressed: _pickLanguage,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      language,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).appBarTheme.iconTheme?.color,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      CupertinoIcons.chevron_down,
+                      size: 12,
+                      color: Theme.of(context).appBarTheme.iconTheme?.color,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           CupertinoButton(
             color: Colors.transparent,
             padding: EdgeInsets.zero,

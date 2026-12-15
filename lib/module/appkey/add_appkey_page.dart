@@ -161,13 +161,18 @@ class _AddAppKeyPageState extends ConsumerState<AddAppKeyPage> {
         bottomSheetTitle: "请选择你需要的权限",
         searchBackgroundColor: Theme.of(context).scaffoldBackgroundColor,
         dataList: [
-          SelectedListItem(selectedPermissions.contains("定时任务"), "定时任务"),
-          SelectedListItem(selectedPermissions.contains("环境变量"), "环境变量"),
-          SelectedListItem(selectedPermissions.contains("配置文件"), "配置文件"),
-          SelectedListItem(selectedPermissions.contains("脚本管理"), "脚本管理"),
-          SelectedListItem(selectedPermissions.contains("任务日志"), "任务日志"),
-          SelectedListItem(selectedPermissions.contains("依赖管理"), "依赖管理"),
-          SelectedListItem(selectedPermissions.contains("系统信息"), "系统信息"),
+          ...AppKeyViewModel.scopeLabels.values.map(
+            (String name) =>
+                SelectedListItem(selectedPermissions.contains(name), name),
+          ),
+          // 兼容面板返回但 App 尚未内置的权限名，允许保留或移除
+          ...selectedPermissions
+              .where(
+                (String name) =>
+                    name.isNotEmpty &&
+                    !AppKeyViewModel.scopeLabels.containsValue(name),
+              )
+              .map((String name) => SelectedListItem(true, name)),
         ],
         selectedItems: (List<String> selectedList) {
           selectedPermissions.clear();

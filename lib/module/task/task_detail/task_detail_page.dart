@@ -9,6 +9,7 @@ import 'package:qinglong_app/base/ql_app_bar.dart';
 import 'package:qinglong_app/base/routes.dart';
 import 'package:qinglong_app/base/single_account_page.dart';
 import 'package:qinglong_app/base/theme.dart';
+import 'package:qinglong_app/base/ui/label_editor_sheet.dart';
 import 'package:qinglong_app/base/ui/lazy_load_state.dart';
 import 'package:qinglong_app/base/ui/loading_widget.dart';
 import 'package:qinglong_app/module/task/add_task_page.dart';
@@ -486,47 +487,29 @@ class TaskDetailPageState extends ConsumerState<TaskDetailPage>
       "该面板任务 ID 不是数字，无法设置标签".toast();
       return;
     }
-    final TextEditingController controller = TextEditingController(
-      text: widget.taskBean.labels.join(","),
+    final List<String>? labels = await showLabelEditorSheet(
+      context,
+      title: "设置标签",
+      initialLabels: widget.taskBean.labels,
     );
-    final String? value = await showCupertinoDialog<String>(
-      context: context,
-      useRootNavigator: false,
-      builder: (childContext) => CupertinoAlertDialog(
-        title: const Text("设置标签"),
-        content: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: CupertinoTextField(
-            controller: controller,
-            placeholder: "多个标签用逗号分隔",
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            autofocus: true,
-          ),
-        ),
-        actions: [
-          CupertinoDialogAction(
-            child: const Text("取消"),
-            onPressed: () => Navigator.of(childContext).pop(),
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            child: const Text("保存"),
-            onPressed: () => Navigator.of(childContext).pop(controller.text),
-          ),
-        ],
-      ),
-    );
-    if (value == null || !mounted) {
+    if (labels == null || !mounted) {
       return;
     }
-    final List<String> labels = value
-        .split(RegExp(r"[,，]"))
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
+    final List<String> old = widget.taskBean.labels;
+    bool unchanged = old.length == labels.length;
+    if (unchanged) {
+      for (int i = 0; i < old.length; i++) {
+        if (old[i] != labels[i]) {
+          unchanged = false;
+          break;
+        }
+      }
+    }
+    if (unchanged) {
+      return;
+    }
     final api = SingleAccountPageState.ofApi(context);
     bool ok = true;
-    final List<String> old = widget.taskBean.labels;
     if (old.isNotEmpty) {
       ok = (await api.updateCronLabels([id], old, remove: true)).success;
     }
