@@ -314,8 +314,13 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
       return;
     }
     try {
+      // v2.18.2 起 type 可选：普通重启不传 type，避免 v2.24+ 把 system 当作应用升级；
+      // 更旧版本 type 必填，使用 system 仅触发面板重载
+      final SystemBean? bean = _systemBean;
+      final bool requiresType =
+          bean != null && bean.versionCode > 0 && bean.versionCode < 21802;
       var response = await SingleAccountPageState.ofApi(context)
-          .reloadPanel("system");
+          .reloadPanel(requiresType ? "system" : null);
       if (!mounted) {
         return;
       }
