@@ -152,6 +152,35 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
       "日志保留天数必须是数字".toast();
       return;
     }
+    // v2.16.2 只有整体 PUT /system/config，仅支持并发数与日志保留天数
+    if (!_supportsVersion(21700)) {
+      EasyLoading.show(status: "保存中");
+      try {
+        final response = await SingleAccountPageState.ofApi(context)
+            .updateSystemConfigLegacy(<String, dynamic>{
+              "cronConcurrency": concurrency.isEmpty
+                  ? null
+                  : int.parse(concurrency),
+              "logRemoveFrequency": int.tryParse(logFrequencyText),
+            });
+        EasyLoading.dismiss();
+        if (!mounted) {
+          return;
+        }
+        if (response.success) {
+          "保存成功（当前面板仅支持并发数与日志保留天数）".toast();
+          _load();
+        } else {
+          (response.message ?? "保存失败").toast();
+        }
+      } catch (e) {
+        EasyLoading.dismiss();
+        if (mounted) {
+          e.toString().toast();
+        }
+      }
+      return;
+    }
     EasyLoading.show(status: "保存中");
     final List<String> failed = [];
     final List<String> skipped = [];

@@ -159,8 +159,8 @@ class _AddConfigPageState extends ConsumerState<AddConfigPage> {
         instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
             .toString(),
       );
-      if (bean.versionCode > 0 && !bean.isUpperVersion2_21_0()) {
-        "配置示例需要面板 v2.21.0 及以上版本".toast();
+      if (bean.versionCode > 0 && !bean.isUpperVersion2_17_0()) {
+        "配置示例需要面板 v2.17.0 及以上版本".toast();
         return;
       }
     } catch (_) {

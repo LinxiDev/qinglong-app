@@ -64,6 +64,9 @@ class SystemBean {
   // 2.16.3 以及以上版本支持额外定时规则、任务前/后命令
   bool isUpperVersion2_16_3() => isAtLeast(21603);
 
+  // 2.17.0 以及以上版本支持单项系统配置保存、配置文件示例
+  bool isUpperVersion2_17_0() => isAtLeast(21700);
+
   // 2.18.2 以及以上版本支持脚本详情、日志详情接口、依赖取消
   bool isUpperVersion2_18_2() => isAtLeast(21802);
 

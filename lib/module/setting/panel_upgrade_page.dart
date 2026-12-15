@@ -311,7 +311,8 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
       return;
     }
     try {
-      var response = await SingleAccountPageState.ofApi(context).reloadPanel();
+      var response = await SingleAccountPageState.ofApi(context)
+          .reloadPanel("system");
       if (!mounted) {
         return;
       }
@@ -370,12 +371,7 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
     final bool dark = ref.watch(themeProvider).themeMode == modeDark;
     final ThemeColors themeColor = ref.watch(themeProvider).themeColor;
     final Color primary = ref.watch(themeProvider).primaryColor;
-    final String currentVersion =
-        getIt<SystemBean>(
-          instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
-              .toString(),
-        ).version ??
-        "-";
+    final String currentVersion = _systemBean?.version ?? "-";
 
     return Scaffold(
       appBar: const QlAppBar(title: "面板升级"),
@@ -588,7 +584,8 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
                 title: _isActive ? "下载中…" : "下载更新",
                 onTap: (!_isActive && !busy) ? _startDownload : null,
               ),
-            if (upgradeStatus == "ready")
+            if (upgradeStatus == "ready" ||
+                (!_supportsUpdateStatus && hasNewVersion))
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: _buildButton(

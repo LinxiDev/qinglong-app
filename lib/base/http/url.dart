@@ -18,7 +18,7 @@ class Url {
 
   static const updatePassword = "/api/user";
 
-  /// 日志保留天数（官方 2.23+ 系统配置项）
+  /// 日志保留天数（官方 2.17.0+ 系统配置项）
   String get logRemoveFrequency => p("/system/config/log-remove-frequency");
 
   /// 旧版日志保留接口（<2.23），仅作兼容回退
@@ -233,8 +233,11 @@ class Url {
   /// 重启/重载面板（PUT /system/reload，body.type: system|data|空）
   String get systemReload => "/api/system/reload";
 
-  /// 单项系统配置更新（PUT /system/config/{key}）
+  /// 单项系统配置更新（PUT /system/config/{key}，v2.17.0+）
   String systemConfigItem(String key) => "/api/system/config/$key";
+
+  /// 旧版整体系统配置更新（PUT /system/config，v2.16.2）
+  String get systemConfigLegacy => "/api/system/config";
 
   String get appkeys =>
       getIt<UserInfoViewModel>(instanceName: index.toString()).useSecretLogined
@@ -393,6 +396,9 @@ class Url {
 
   // ---------------- 配置与系统 ----------------
   String get configSamples => p("/configs/samples");
+
+  /// v2.17.0 ~ v2.20.x 为单数路径 /configs/sample
+  String get configSample => p("/configs/sample");
 
   String get systemLang => p("/system/config/lang");
 

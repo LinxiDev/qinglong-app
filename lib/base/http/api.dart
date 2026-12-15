@@ -995,6 +995,16 @@ class Api {
     );
   }
 
+  /// 旧版整体系统配置更新（面板 v2.16.2）
+  Future<HttpResponse<NullResponse>> updateSystemConfigLegacy(
+    Map<String, dynamic> body,
+  ) async {
+    return await getIt<Http>(instanceName: index.toString()).put<NullResponse>(
+      getIt<Url>(instanceName: index.toString()).systemConfigLegacy,
+      body,
+    );
+  }
+
   Future<HttpResponse<String>> systemConfig() async {
     return await getIt<Http>(instanceName: index.toString()).get<String>(
       getIt<Url>(instanceName: index.toString()).systemConfig,
@@ -1253,9 +1263,20 @@ class Api {
   // ==================== 配置示例 ====================
 
   Future<HttpResponse<String>> configSamples() async {
-    return await getIt<Http>(instanceName: index.toString()).get<String>(
-      getIt<Url>(instanceName: index.toString()).configSamples,
+    final Http http = getIt<Http>(instanceName: index.toString());
+    final Url url = getIt<Url>(instanceName: index.toString());
+    final bool modern = _system?.isUpperVersion2_21_0() ?? false;
+    if (modern) {
+      return await http.get<String>(url.configSamples, null);
+    }
+    final HttpResponse<String> legacy = await http.get<String>(
+      url.configSample,
       null,
     );
+    if (legacy.success) {
+      return legacy;
+    }
+    // 版本未知或记录不准时，回退新版 /configs/samples
+    return await http.get<String>(url.configSamples, null);
   }
 }

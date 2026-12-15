@@ -27,6 +27,8 @@ void main() {
       expect(SystemBean(version: "2.16.1").isUpperVersion2_16_2(), isFalse);
       expect(SystemBean(version: "2.16.3").isUpperVersion2_16_3(), isTrue);
       expect(SystemBean(version: "2.16.2").isUpperVersion2_16_3(), isFalse);
+      expect(SystemBean(version: "2.17.0").isUpperVersion2_17_0(), isTrue);
+      expect(SystemBean(version: "2.16.9").isUpperVersion2_17_0(), isFalse);
       expect(SystemBean(version: "2.18.2").isUpperVersion2_18_2(), isTrue);
       expect(SystemBean(version: "2.18.1").isUpperVersion2_18_2(), isFalse);
       expect(SystemBean(version: "2.19.0").isUpperVersion2_19_0(), isTrue);
