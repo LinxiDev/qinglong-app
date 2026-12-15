@@ -21,11 +21,15 @@ void main() {
     });
 
     test('新版本能力判断', () {
+      expect(SystemBean(version: "2.21.0").isUpperVersion2_21_0(), isTrue);
+      expect(SystemBean(version: "2.20.9").isUpperVersion2_21_0(), isFalse);
       expect(SystemBean(version: "2.22.0").isUpperVersion2_22_0(), isTrue);
       expect(SystemBean(version: "2.21.9").isUpperVersion2_22_0(), isFalse);
       expect(SystemBean(version: "2.23.0").isUpperVersion2_23_0(), isTrue);
       expect(SystemBean(version: "2.24.0").isUpperVersion2_24_0(), isTrue);
       expect(SystemBean(version: "2.23.9").isUpperVersion2_24_0(), isFalse);
+      expect(SystemBean(version: "2.25.0-rc.8").isUpperVersion2_25_0(), isTrue);
+      expect(SystemBean(version: "2.24.0").isUpperVersion2_25_0(), isFalse);
     });
 
     test('兼容旧版本判断方法', () {

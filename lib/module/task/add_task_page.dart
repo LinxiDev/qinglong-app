@@ -589,25 +589,25 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
     });
   }
 
-  /// 定时规则预览接口在较新面板才提供，低版本不展示入口
+  /// 定时规则预览接口 2.25 预发布版才提供，低版本不展示入口
   bool get _canPreviewCron {
     try {
       return getIt<SystemBean>(
         instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
             .toString(),
-      ).isUpperVersion2_24_0();
+      ).isUpperVersion2_25_0();
     } catch (e) {
       return false;
     }
   }
 
-  /// 队列/补跑相关字段是 2.24+ 才有的能力，低版本面板会直接拒绝未知字段
+  /// 队列/补跑相关字段是 2.25 预发布版才有的能力，低版本面板会直接拒绝未知字段
   bool get _supportQueueConfig {
     try {
       return getIt<SystemBean>(
         instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
             .toString(),
-      ).isUpperVersion2_24_0();
+      ).isUpperVersion2_25_0();
     } catch (e) {
       return false;
     }
@@ -797,8 +797,32 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
         context,
       ).addTask(payload, id: taskBean.id, nId: taskBean.nId);
 
-      // 老版本面板不支持部分高级字段（Joi 会拒绝未知字段），
-      // 这里降级为只提交基础字段，避免整个操作失败。
+      // 老版本面板不支持队列/补跑字段（Joi 会拒绝未知字段），
+      // 先只去掉这三个字段重试，保留额外定时规则等旧版本已支持的能力。
+      if (!response.success &&
+          _isValidationError(response) &&
+          _hasQueueConfig(payload)) {
+        final Map<String, dynamic> compatible =
+            Map<String, dynamic>.from(payload)
+              ..remove("skip_if_pending")
+              ..remove("max_queue_wait")
+              ..remove("catchup_seconds");
+        if (!mounted) {
+          return;
+        }
+        final HttpResponse<NullResponse> retry =
+            await SingleAccountPageState.ofApi(context)
+                .addTask(compatible, id: taskBean.id, nId: taskBean.nId);
+        if (retry.success) {
+          taskBean.skipIfPending = null;
+          taskBean.maxQueueWait = null;
+          taskBean.catchupSeconds = null;
+          "当前面板不支持队列与补跑设置，已保存其余修改".toast();
+          response = retry;
+        }
+      }
+
+      // 仍校验失败时，说明面板版本更旧，降级为只提交基础字段。
       if (!response.success && _isValidationError(response)) {
         final Map<String, dynamic> basic = <String, dynamic>{
           "name": payload["name"],
@@ -847,6 +871,12 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
     return message.contains("validation failed") ||
         message.contains("not allowed") ||
         message.contains("不允许");
+  }
+
+  bool _hasQueueConfig(Map<String, dynamic> payload) {
+    return payload.containsKey("skip_if_pending") ||
+        payload.containsKey("max_queue_wait") ||
+        payload.containsKey("catchup_seconds");
   }
 
   @override

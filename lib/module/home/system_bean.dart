@@ -55,7 +55,10 @@ class SystemBean {
   // 2.14.5 以及以上版本日志/脚本可以删除
   bool isUpperVersion2_14_5() => isAtLeast(21405);
 
-  // 2.22.0 以及以上版本支持运行概览、任务实例、数据保留
+  // 2.21.0 以及以上版本支持运行概览（核心统计）、环境变量标签、任务实例、任务标签
+  bool isUpperVersion2_21_0() => isAtLeast(22100);
+
+  // 2.22.0 以及以上版本支持运行概览完整统计、数据保留、IP 黑名单、配置/日志详情接口
   bool isUpperVersion2_22_0() => isAtLeast(22200);
 
   // 2.23.0 以及以上版本支持脚本历史版本
@@ -63,6 +66,9 @@ class SystemBean {
 
   // 2.24.0 以及以上版本支持通知审计日志
   bool isUpperVersion2_24_0() => isAtLeast(22400);
+
+  // 2.25.0 以及以上版本（develop 预发布）支持任务定时预览、队列与补跑设置
+  bool isUpperVersion2_25_0() => isAtLeast(22500);
 
   /// 2.10.13 以上版本,针对任务,环境变量编辑做了修改
   bool isUpperVersion() => versionCode > 21013;
