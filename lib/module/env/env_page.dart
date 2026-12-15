@@ -24,6 +24,20 @@ import 'package:qinglong_app/utils/utils.dart';
 
 import '../../base/ui/enable_widget.dart';
 import '../../base/ui/label_tag.dart';
+import '../../main.dart';
+import '../home/system_bean.dart';
+
+/// 版本未知时按支持处理，避免版本号获取失败误拦功能
+bool _envVersionAtLeast(BuildContext context, int minCode) {
+  try {
+    final SystemBean bean = getIt<SystemBean>(
+      instanceName: (SingleAccountPageState.of(context)?.index ?? 0).toString(),
+    );
+    return bean.versionCode == 0 || bean.versionCode >= minCode;
+  } catch (_) {
+    return true;
+  }
+}
 
 class EnvPage extends ConsumerStatefulWidget {
   const EnvPage({super.key});
@@ -423,6 +437,10 @@ class EnvPageState extends ConsumerState<EnvPage>
 
   /// 导入环境变量 JSON 文件（官方 POST /envs/upload，字段名 env）
   Future<void> importEnvs(BuildContext context, WidgetRef ref) async {
+    if (!_envVersionAtLeast(context, 21602)) {
+      "导入功能需要面板 v2.16.2 及以上版本".toast();
+      return;
+    }
     final List<PlatformFile> files = await FilePicker.pickFiles();
     final String? path = files.isNotEmpty ? files.first.path : null;
     if (path == null || !context.mounted) {
@@ -617,6 +635,10 @@ class EnvItemCell extends StatelessWidget {
     WidgetRef ref,
     EnvBean bean,
   ) async {
+    if (!_envVersionAtLeast(context, 22100)) {
+      "变量标签需要面板 v2.21.0 及以上版本".toast();
+      return;
+    }
     final TextEditingController controller = TextEditingController(
       text: (bean.labels ?? []).join(","),
     );
@@ -1023,6 +1045,10 @@ class EnvItemCell extends StatelessWidget {
 
   /// 置顶 / 取消置顶（面板 v2.20+）
   Future<void> togglePinEnv(BuildContext context, WidgetRef ref) async {
+    if (!_envVersionAtLeast(context, 22000)) {
+      "置顶功能需要面板 v2.20.0 及以上版本".toast();
+      return;
+    }
     final int? envId = bean.id ?? int.tryParse(bean.sId ?? "");
     if (envId == null) {
       "当前面板的变量 ID 不是数字，暂不支持置顶".toast();

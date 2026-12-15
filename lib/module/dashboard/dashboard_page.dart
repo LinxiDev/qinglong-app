@@ -12,6 +12,7 @@ import 'package:qinglong_app/base/theme.dart';
 import 'package:qinglong_app/utils/extension.dart';
 
 import '../../main.dart';
+import '../home/system_bean.dart';
 
 /// 运行概览（对应面板 v2.21+ 的仪表盘统计接口，成功/失败排行需 v2.22+）
 ///
@@ -43,6 +44,19 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       loadData();
     });
+  }
+
+  /// 成功/失败排行接口 v2.22.0 才提供
+  bool get _supportsFullStats {
+    try {
+      final SystemBean bean = getIt<SystemBean>(
+        instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+            .toString(),
+      );
+      return bean.versionCode == 0 || bean.isUpperVersion2_22_0();
+    } catch (_) {
+      return true;
+    }
   }
 
   Future<void> loadData() async {
@@ -84,8 +98,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       api.dashboardRuntime(),
       api.dashboardLabels(),
       api.dashboardSystem(),
-      api.dashboardSuccesses(),
-      api.dashboardFailures(),
+      if (_supportsFullStats) api.dashboardSuccesses(),
+      if (_supportsFullStats) api.dashboardFailures(),
     ]);
 
     if (!mounted) {
@@ -96,8 +110,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       runtime = _decodeMap(extra[0]);
       labels = _decodeList(extra[1]);
       systemInfo = _decodeMap(extra[2]);
-      successes = _decodeList(extra[3]);
-      failures = _decodeList(extra[4]);
+      successes = extra.length > 3 ? _decodeList(extra[3]) : [];
+      failures = extra.length > 4 ? _decodeList(extra[4]) : [];
     });
   }
 

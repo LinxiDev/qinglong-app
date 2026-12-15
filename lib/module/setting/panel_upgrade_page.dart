@@ -93,8 +93,30 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
     }
   }
 
+  SystemBean? get _systemBean {
+    try {
+      return getIt<SystemBean>(
+        instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+            .toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _supportsVersion(int minCode) {
+    final SystemBean? bean = _systemBean;
+    return bean == null || bean.versionCode == 0 || bean.versionCode >= minCode;
+  }
+
+  /// GET /system/update-status 仅面板 v2.24+ 提供
+  bool get _supportsUpdateStatus => _supportsVersion(22400);
+
   /// 拉一次升级任务状态
   Future<void> _fetchStatus({bool silent = false}) async {
+    if (!_supportsUpdateStatus) {
+      return;
+    }
     try {
       var response = await SingleAccountPageState.ofApi(context)
           .panelUpgradeStatus();
@@ -133,6 +155,11 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
 
   /// 活动态时保持 1.5s 轮询，进终态后停止
   void _syncPoller() {
+    if (!_supportsUpdateStatus) {
+      _poller?.cancel();
+      _poller = null;
+      return;
+    }
     if (_isActive) {
       _poller ??= Timer.periodic(const Duration(milliseconds: 1500), (_) {
         _fetchStatus(silent: true);
@@ -157,12 +184,16 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
         return;
       }
       if (response.success) {
-        "已开始下载更新".toast();
-        setState(() {
-          upgradeStatus = "starting";
-        });
-        _syncPoller();
-        await _fetchStatus(silent: true);
+        if (!_supportsUpdateStatus) {
+          "已开始下载更新，当前面板版本不支持查看下载进度".toast();
+        } else {
+          "已开始下载更新".toast();
+          setState(() {
+            upgradeStatus = "starting";
+          });
+          _syncPoller();
+          await _fetchStatus(silent: true);
+        }
       } else {
         response.message?.toast();
       }
@@ -179,6 +210,10 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
 
   Future<void> _applyUpgrade() async {
     if (busy) {
+      return;
+    }
+    if (!_supportsVersion(21602)) {
+      "应用更新需要面板 v2.16.2 及以上版本".toast();
       return;
     }
     final bool? ok = await showCupertinoDialog<bool>(
@@ -216,11 +251,13 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
       }
       if (response.success) {
         "正在应用更新，面板重启中…".toast();
-        setState(() {
-          upgradeStatus = "starting";
-          phase = "verifying";
-        });
-        _syncPoller();
+        if (_supportsUpdateStatus) {
+          setState(() {
+            upgradeStatus = "starting";
+            phase = "verifying";
+          });
+          _syncPoller();
+        }
       } else {
         response.message?.toast();
       }
@@ -228,10 +265,12 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
       // 面板重启会导致请求中断，属于预期
       if (mounted) {
         "面板重启中，请稍后刷新".toast();
-        setState(() {
-          upgradeStatus = "restarting";
-        });
-        _syncPoller();
+        if (_supportsUpdateStatus) {
+          setState(() {
+            upgradeStatus = "restarting";
+          });
+          _syncPoller();
+        }
       }
     } finally {
       if (mounted) {
@@ -243,6 +282,10 @@ class _PanelUpgradePageState extends ConsumerState<PanelUpgradePage> {
   }
 
   Future<void> _restartPanel() async {
+    if (!_supportsVersion(21602)) {
+      "重启面板需要面板 v2.16.2 及以上版本".toast();
+      return;
+    }
     final bool? ok = await showCupertinoDialog<bool>(
       useRootNavigator: false,
       context: context,

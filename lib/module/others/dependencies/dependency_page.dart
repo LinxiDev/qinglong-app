@@ -19,6 +19,9 @@ import 'package:qinglong_app/module/task/task_page.dart';
 import 'package:qinglong_app/utils/extension.dart';
 import 'package:qinglong_app/utils/utils.dart';
 
+import '../../../main.dart';
+import '../../home/system_bean.dart';
+
 class DependencyPage extends ConsumerStatefulWidget {
   const DependencyPage({super.key});
 
@@ -538,6 +541,19 @@ class DependcyPageState extends ConsumerState<DependencyPage>
 
                   reInstalls(context, sids, ids);
                 } else if (s == "取消") {
+                  try {
+                    final SystemBean bean = getIt<SystemBean>(
+                      instanceName:
+                          (SingleAccountPageState.of(context)?.index ?? 0)
+                              .toString(),
+                    );
+                    if (bean.versionCode > 0 && !bean.isUpperVersion2_18_2()) {
+                      "取消依赖需要面板 v2.18.2 及以上版本".toast();
+                      return;
+                    }
+                  } catch (_) {
+                    // 版本未知时继续请求
+                  }
                   List<int?> ids = ref
                       .read(
                         SingleAccountPageState.ofDependencyProvider(context)(
@@ -738,6 +754,18 @@ class DependencyCell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> cancelInstall() async {
+      try {
+        final SystemBean version = getIt<SystemBean>(
+          instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+              .toString(),
+        );
+        if (version.versionCode > 0 && !version.isUpperVersion2_18_2()) {
+          "取消依赖需要面板 v2.18.2 及以上版本".toast();
+          return;
+        }
+      } catch (_) {
+        // 版本未知时继续请求
+      }
       final int? id = bean.id;
       if (id == null) {
         "该依赖 ID 不是数字，无法取消".toast();

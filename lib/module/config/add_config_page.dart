@@ -18,6 +18,8 @@ import 'package:qinglong_app/module/others/scripts/script_download_page.dart';
 import 'package:qinglong_app/module/subscribe/add_subscribe_page.dart';
 import 'package:qinglong_app/utils/extension.dart';
 
+import '../../main.dart';
+import '../home/system_bean.dart';
 import '../others/scripts/script_code_detail_page.dart';
 
 class AddConfigPage extends ConsumerStatefulWidget {
@@ -152,6 +154,18 @@ class _AddConfigPageState extends ConsumerState<AddConfigPage> {
 
   /// 从面板内置示例创建配置文件（GET /configs/samples + detail + save）
   Future<void> useSample(BuildContext context) async {
+    try {
+      final SystemBean bean = getIt<SystemBean>(
+        instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+            .toString(),
+      );
+      if (bean.versionCode > 0 && !bean.isUpperVersion2_21_0()) {
+        "配置示例需要面板 v2.21.0 及以上版本".toast();
+        return;
+      }
+    } catch (_) {
+      // 版本未知时直接尝试请求
+    }
     final api = SingleAccountPageState.ofApi(context);
     final response = await api.configSamples();
     if (!context.mounted) {

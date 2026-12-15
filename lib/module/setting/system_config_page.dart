@@ -12,6 +12,9 @@ import 'package:qinglong_app/base/theme.dart';
 import 'package:qinglong_app/base/ui/loading_widget.dart';
 import 'package:qinglong_app/utils/extension.dart';
 
+import '../../main.dart';
+import '../home/system_bean.dart';
+
 /// 系统配置细分项（对齐青龙官方 PUT /system/config/* 接口）。
 ///
 /// 字段名必须与官方一致：
@@ -41,6 +44,19 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
 
   int? availableCpus;
   int? effectiveConcurrency;
+
+  /// 版本未知时按支持处理，避免版本信息缺失导致配置项无法保存
+  bool _supportsVersion(int minCode) {
+    try {
+      final SystemBean bean = getIt<SystemBean>(
+        instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+            .toString(),
+      );
+      return bean.versionCode == 0 || bean.versionCode >= minCode;
+    } catch (_) {
+      return true;
+    }
+  }
 
   @override
   void initState() {
@@ -138,9 +154,18 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
     }
     EasyLoading.show(status: "保存中");
     final List<String> failed = [];
+    final List<String> skipped = [];
     try {
       /// [body] 为 null 表示该项提交 null（清空配置）
-      Future<void> put(String key, Map<String, dynamic> body) async {
+      Future<void> put(
+        int minVersion,
+        String key,
+        Map<String, dynamic> body,
+      ) async {
+        if (!_supportsVersion(minVersion)) {
+          skipped.add(key);
+          return;
+        }
         try {
           var response = await SingleAccountPageState.ofApi(context)
               .updateSystemConfig(key, body);
@@ -152,30 +177,32 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
         }
       }
 
-      await put("cron-concurrency", {
+      await put(21700, "cron-concurrency", {
         "cronConcurrency": concurrency.isEmpty ? null : int.parse(concurrency),
       });
-      await put("dependence-proxy", {
+      await put(21700, "dependence-proxy", {
         "dependenceProxy": _dependenceProxyController.text.trim(),
       });
-      await put("node-mirror", {
+      await put(21700, "node-mirror", {
         "nodeMirror": _nodeMirrorController.text.trim(),
       });
-      await put("python-mirror", {
+      await put(21700, "python-mirror", {
         "pythonMirror": _pythonMirrorController.text.trim(),
       });
-      await put("linux-mirror", {
+      await put(21700, "linux-mirror", {
         "linuxMirror": _linuxMirrorController.text.trim(),
       });
-      await put("timezone", {"timezone": _timezoneController.text.trim()});
-      await put("lang", {"lang": _langController.text.trim()});
-      await put("log-remove-frequency", {
+      await put(21802, "timezone", {
+        "timezone": _timezoneController.text.trim(),
+      });
+      await put(22100, "lang", {"lang": _langController.text.trim()});
+      await put(21700, "log-remove-frequency", {
         "logRemoveFrequency": int.tryParse(logFrequencyText),
       });
-      await put("panel-title", {
+      await put(22100, "panel-title", {
         "panelTitle": _panelTitleController.text.trim(),
       });
-      await put("global-ssh-key", {
+      await put(22000, "global-ssh-key", {
         "globalSshKey": _sshKeyController.text.trim(),
       });
     } finally {
@@ -184,16 +211,25 @@ class _SystemConfigPageState extends ConsumerState<SystemConfigPage> {
     if (!mounted) {
       return;
     }
-    if (failed.isEmpty) {
-      "保存成功".toast();
-      _load();
-    } else {
+    if (failed.isNotEmpty) {
       "部分配置保存失败：${failed.join("、")}".toast();
+      return;
     }
+    if (skipped.isNotEmpty) {
+      "已保存，当前面板版本跳过：${skipped.join("、")}".toast();
+      _load();
+      return;
+    }
+    "保存成功".toast();
+    _load();
   }
 
   /// 清理依赖（官方 PUT /system/config/dependence-clean）
   Future<void> _cleanDependence() async {
+    if (!_supportsVersion(22000)) {
+      "清理依赖需要面板 v2.20.0 及以上版本".toast();
+      return;
+    }
     const Map<String, String> types = {
       "全部": "",
       "NodeJS": "nodejs",

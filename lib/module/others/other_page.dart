@@ -499,6 +499,12 @@ class OtherPageState extends ConsumerState<OtherPage>
                                     "系统配置",
                                     CupertinoIcons.slider_horizontal_3,
                                     () {
+                                      final SystemBean bean = _systemBean;
+                                      if (bean.versionCode > 0 &&
+                                          !bean.isUpperVersion2_16_2()) {
+                                        "系统配置需要面板 v2.16.2 及以上版本".toast();
+                                        return;
+                                      }
                                       Navigator.of(context).push(
                                         CupertinoPageRoute(
                                           builder: (context) =>
