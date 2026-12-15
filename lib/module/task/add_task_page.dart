@@ -205,82 +205,89 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
                       ],
                     ],
                   ),
-                  const SizedBox(height: 15),
-                  Row(
-                    children: [
-                      const TitleWidget("额外定时规则"),
-                      const Spacer(),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: addExtraSchedule,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            children: [
-                              Icon(
-                                CupertinoIcons.add,
-                                size: 14,
-                                color: ref.watch(themeProvider).primaryColor,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                "添加",
-                                style: TextStyle(
-                                  fontSize: 12,
+                  if (_supportExtraSchedules) ...[
+                    const SizedBox(height: 15),
+                    Row(
+                      children: [
+                        const TitleWidget("额外定时规则"),
+                        const Spacer(),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: addExtraSchedule,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  CupertinoIcons.add,
+                                  size: 14,
                                   color: ref.watch(themeProvider).primaryColor,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  "添加",
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: ref
+                                        .watch(themeProvider)
+                                        .primaryColor,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (_extraControllers.isEmpty)
-                    Text(
-                      "同一任务可配置多条定时规则，例如工作日与周末不同的时间",
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: ref.watch(themeProvider).themeColor.descColor(),
-                      ),
+                      ],
                     ),
-                  ...List.generate(_extraControllers.length, (index) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _extraControllers[index],
-                              minLines: 1,
-                              decoration: InputDecoration(
-                                hintText: "额外规则 ${index + 1}",
-                              ),
-                              autofocus: false,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              setState(() {
-                                _extraControllers.removeAt(index).dispose();
-                              });
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                CupertinoIcons.delete,
-                                size: 18,
-                                color: const Color(0xFFFB5858),
-                              ),
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 8),
+                    if (_extraControllers.isEmpty)
+                      Text(
+                        "同一任务可配置多条定时规则，例如工作日与周末不同的时间",
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: ref
+                              .watch(themeProvider)
+                              .themeColor
+                              .descColor(),
+                        ),
                       ),
-                    );
-                  }),
+                    ...List.generate(_extraControllers.length, (index) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _extraControllers[index],
+                                minLines: 1,
+                                decoration: InputDecoration(
+                                  hintText: "额外规则 ${index + 1}",
+                                ),
+                                autofocus: false,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                setState(() {
+                                  _extraControllers.removeAt(index).dispose();
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Icon(
+                                  CupertinoIcons.delete,
+                                  size: 18,
+                                  color: const Color(0xFFFB5858),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
                 ] else ...[
                   const SizedBox(height: 10),
                   Text(
@@ -295,63 +302,72 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
                 ],
               ],
             ),
-            _section(
-              children: [
-                const TitleWidget("实例模式"),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    _buildInstanceChip(0, "单实例", "运行中跳过新触发"),
-                    const SizedBox(width: 10),
-                    _buildInstanceChip(1, "多实例", "允许并发执行"),
+            if (_supportInstanceConfig || _supportWorkDir || _supportTaskHooks)
+              _section(
+                children: [
+                  if (_supportInstanceConfig) ...[
+                    const TitleWidget("实例模式"),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        _buildInstanceChip(0, "单实例", "运行中跳过新触发"),
+                        const SizedBox(width: 10),
+                        _buildInstanceChip(1, "多实例", "允许并发执行"),
+                      ],
+                    ),
                   ],
-                ),
-                const SizedBox(height: 15),
-                const TitleWidget("工作目录"),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _workDirController,
-                  minLines: 1,
-                  decoration: const InputDecoration(
-                    hintText: "留空自动检测，或输入相对/绝对路径",
-                  ),
-                  autofocus: false,
-                ),
-                const SizedBox(height: 15),
-                const TitleWidget("日志名称"),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _logNameController,
-                  minLines: 1,
-                  decoration: const InputDecoration(
-                    hintText: "留空自动生成，/dev/null 丢弃日志",
-                  ),
-                  autofocus: false,
-                ),
-                const SizedBox(height: 15),
-                const TitleWidget("执行前"),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _beforeController,
-                  minLines: 1,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    hintText: "运行任务前执行的命令，如 python3 xxx.py",
-                  ),
-                  autofocus: false,
-                ),
-                const SizedBox(height: 15),
-                const TitleWidget("执行后"),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _afterController,
-                  minLines: 1,
-                  maxLines: 3,
-                  decoration: const InputDecoration(hintText: "运行任务后执行的命令"),
-                  autofocus: false,
-                ),
-              ],
-            ),
+                  if (_supportWorkDir) ...[
+                    if (_supportInstanceConfig) const SizedBox(height: 15),
+                    const TitleWidget("工作目录"),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _workDirController,
+                      minLines: 1,
+                      decoration: const InputDecoration(
+                        hintText: "留空自动检测，或输入相对/绝对路径",
+                      ),
+                      autofocus: false,
+                    ),
+                  ],
+                  if (_supportInstanceConfig) ...[
+                    const SizedBox(height: 15),
+                    const TitleWidget("日志名称"),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _logNameController,
+                      minLines: 1,
+                      decoration: const InputDecoration(
+                        hintText: "留空自动生成，/dev/null 丢弃日志",
+                      ),
+                      autofocus: false,
+                    ),
+                  ],
+                  if (_supportTaskHooks) ...[
+                    const SizedBox(height: 15),
+                    const TitleWidget("执行前"),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _beforeController,
+                      minLines: 1,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText: "运行任务前执行的命令，如 python3 xxx.py",
+                      ),
+                      autofocus: false,
+                    ),
+                    const SizedBox(height: 15),
+                    const TitleWidget("执行后"),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _afterController,
+                      minLines: 1,
+                      maxLines: 3,
+                      decoration: const InputDecoration(hintText: "运行任务后执行的命令"),
+                      autofocus: false,
+                    ),
+                  ],
+                ],
+              ),
             if (scheduleType == ScheduleType.normal && _supportQueueConfig)
               _section(
                 children: [
@@ -589,29 +605,39 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
     });
   }
 
-  /// 定时规则预览接口 2.25 预发布版才提供，低版本不展示入口
-  bool get _canPreviewCron {
+  int get _systemVersionCode {
     try {
       return getIt<SystemBean>(
         instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
             .toString(),
-      ).isUpperVersion2_25_0();
+      ).versionCode;
     } catch (e) {
-      return false;
+      return 0;
     }
   }
 
-  /// 队列/补跑相关字段是 2.25 预发布版才有的能力，低版本面板会直接拒绝未知字段
-  bool get _supportQueueConfig {
-    try {
-      return getIt<SystemBean>(
-        instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
-            .toString(),
-      ).isUpperVersion2_25_0();
-    } catch (e) {
-      return false;
-    }
+  /// 版本未知时按支持处理（提交失败会按字段组逐级降级，避免误禁用可用功能）
+  bool _versionAtLeast(int code) {
+    final int current = _systemVersionCode;
+    return current == 0 || current >= code;
   }
+
+  /// 定时规则预览接口 2.25 预发布版才提供，低版本不展示入口
+  bool get _canPreviewCron => _versionAtLeast(22500);
+
+  /// 队列/补跑相关字段是 2.25 预发布版才有的能力
+  bool get _supportQueueConfig => _versionAtLeast(22500);
+
+  /// 实例模式 / 日志名称：面板 v2.20.0+
+  bool get _supportInstanceConfig => _versionAtLeast(22000);
+
+  /// 工作目录：面板 v2.21.0+
+  bool get _supportWorkDir => _versionAtLeast(22100);
+
+  /// 额外定时规则 / 执行前后命令：面板 v2.16.3+
+  bool get _supportExtraSchedules => _versionAtLeast(21603);
+
+  bool get _supportTaskHooks => _versionAtLeast(21603);
 
   /// 调用面板的定时规则预览接口，展示未来几次执行时间
   void previewCron() async {
@@ -739,7 +765,10 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
       logName: _logNameController.text.trim(),
       taskBefore: _beforeController.text.trim(),
       taskAfter: _afterController.text.trim(),
-      includeExtraSchedules: normal,
+      includeInstanceConfig: _supportInstanceConfig,
+      includeWorkDir: _supportWorkDir,
+      includeTaskHooks: _supportTaskHooks,
+      includeExtraSchedules: normal && _supportExtraSchedules,
       extraSchedules: extras,
       skipIfPending: normal && _supportQueueConfig ? skipIfPending : null,
       maxQueueWait: int.tryParse(_maxQueueController.text.trim()) ?? 0,
@@ -770,79 +799,62 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
 
       final Map<String, dynamic> payload = buildPayload();
 
-      // 同步所有字段回本地 bean，避免二次编辑时用旧值覆盖
-      taskBean.name = payload["name"];
-      taskBean.command = payload["command"];
-      taskBean.schedule = payload["schedule"];
-      taskBean.allowMultipleInstances =
-          payload["allow_multiple_instances"] as int?;
-      taskBean.workDir = payload["work_dir"] as String?;
-      taskBean.logName = payload["log_name"] as String?;
-      taskBean.taskBefore = payload["task_before"] as String?;
-      taskBean.taskAfter = payload["task_after"] as String?;
-      taskBean.extraSchedules =
-          (payload["extra_schedules"] as List?)
-              ?.map((e) => "${e["schedule"]}")
-              .toList() ??
-          [];
-      taskBean.skipIfPending = payload["skip_if_pending"] as bool?;
-      taskBean.maxQueueWait = payload["max_queue_wait"] as int?;
-      taskBean.catchupSeconds = payload["catchup_seconds"] as int?;
-
       await EasyLoading.show(status: " 提交中");
       if (!mounted) {
         return;
       }
-      HttpResponse<NullResponse> response = await SingleAccountPageState.ofApi(
-        context,
-      ).addTask(payload, id: taskBean.id, nId: taskBean.nId);
+      final api = SingleAccountPageState.ofApi(context);
+      Map<String, dynamic> current = Map<String, dynamic>.from(payload);
+      HttpResponse<NullResponse> response = await api.addTask(
+        current,
+        id: taskBean.id,
+        nId: taskBean.nId,
+      );
 
-      // 老版本面板不支持队列/补跑字段（Joi 会拒绝未知字段），
-      // 先只去掉这三个字段重试，保留额外定时规则等旧版本已支持的能力。
-      if (!response.success &&
-          _isValidationError(response) &&
-          _hasQueueConfig(payload)) {
-        final Map<String, dynamic> compatible =
-            Map<String, dynamic>.from(payload)
-              ..remove("skip_if_pending")
-              ..remove("max_queue_wait")
-              ..remove("catchup_seconds");
+      // 老版本面板的 Joi 会拒绝未知字段：按版本从高到低逐级去掉字段组重试，
+      // 保留该版本已支持的字段（例如 v2.16.3~v2.20 的额外定时规则）。
+      const List<List<String>> dropGroups = [
+        ["skip_if_pending", "max_queue_wait", "catchup_seconds"], // 2.25
+        ["work_dir"], // 2.21
+        ["allow_multiple_instances", "log_name"], // 2.20
+        ["task_before", "task_after", "extra_schedules"], // 2.16.3
+      ];
+      bool downgraded = false;
+      for (final List<String> group in dropGroups) {
+        if (response.success || !_isValidationError(response)) {
+          break;
+        }
+        if (!group.any(current.containsKey)) {
+          continue;
+        }
+        final Map<String, dynamic> next = Map<String, dynamic>.from(current);
+        for (final String key in group) {
+          next.remove(key);
+        }
         if (!mounted) {
           return;
         }
-        final HttpResponse<NullResponse> retry =
-            await SingleAccountPageState.ofApi(context)
-                .addTask(compatible, id: taskBean.id, nId: taskBean.nId);
+        final HttpResponse<NullResponse> retry = await api.addTask(
+          next,
+          id: taskBean.id,
+          nId: taskBean.nId,
+        );
+        if (retry.success || _isValidationError(retry)) {
+          current = next;
+        }
         if (retry.success) {
-          taskBean.skipIfPending = null;
-          taskBean.maxQueueWait = null;
-          taskBean.catchupSeconds = null;
-          "当前面板不支持队列与补跑设置，已保存其余修改".toast();
-          response = retry;
+          downgraded = true;
         }
-      }
-
-      // 仍校验失败时，说明面板版本更旧，降级为只提交基础字段。
-      if (!response.success && _isValidationError(response)) {
-        final Map<String, dynamic> basic = <String, dynamic>{
-          "name": payload["name"],
-          "command": payload["command"],
-          "schedule": payload["schedule"],
-        };
-        if (!mounted) {
-          return;
-        }
-        final HttpResponse<NullResponse> retry =
-            await SingleAccountPageState.ofApi(context)
-                .addTask(basic, id: taskBean.id, nId: taskBean.nId);
-        if (retry.success) {
-          "当前面板版本不支持部分高级设置，已仅保存基础信息".toast();
-          response = retry;
-        }
+        response = retry;
       }
 
       await EasyLoading.dismiss();
       if (response.success) {
+        // 只回写最终真实提交成功的字段，避免本地显示面板并未保存的值
+        _syncTaskBean(current);
+        if (downgraded) {
+          "当前面板不支持部分高级设置，已保存其余修改".toast();
+        }
         isEdit ? "修改成功".toast() : "新增成功".toast();
         if (mounted) {
           ref
@@ -873,10 +885,23 @@ class _AddTaskPageState extends ConsumerState<AddTaskPage>
         message.contains("不允许");
   }
 
-  bool _hasQueueConfig(Map<String, dynamic> payload) {
-    return payload.containsKey("skip_if_pending") ||
-        payload.containsKey("max_queue_wait") ||
-        payload.containsKey("catchup_seconds");
+  void _syncTaskBean(Map<String, dynamic> saved) {
+    taskBean.name = saved["name"];
+    taskBean.command = saved["command"];
+    taskBean.schedule = saved["schedule"];
+    taskBean.allowMultipleInstances = saved["allow_multiple_instances"] as int?;
+    taskBean.workDir = saved["work_dir"] as String?;
+    taskBean.logName = saved["log_name"] as String?;
+    taskBean.taskBefore = saved["task_before"] as String?;
+    taskBean.taskAfter = saved["task_after"] as String?;
+    taskBean.extraSchedules =
+        (saved["extra_schedules"] as List?)
+            ?.map((e) => "${e["schedule"]}")
+            .toList() ??
+        [];
+    taskBean.skipIfPending = saved["skip_if_pending"] as bool?;
+    taskBean.maxQueueWait = saved["max_queue_wait"] as int?;
+    taskBean.catchupSeconds = saved["catchup_seconds"] as int?;
   }
 
   @override

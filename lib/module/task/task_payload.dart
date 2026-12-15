@@ -12,6 +12,9 @@ Map<String, dynamic> buildTaskPayload({
   String logName = "",
   String taskBefore = "",
   String taskAfter = "",
+  bool includeInstanceConfig = true,
+  bool includeWorkDir = true,
+  bool includeTaskHooks = true,
   bool includeExtraSchedules = true,
   List<String> extraSchedules = const <String>[],
   bool? skipIfPending,
@@ -22,19 +25,33 @@ Map<String, dynamic> buildTaskPayload({
     "name": name,
     "command": command,
     "schedule": schedule,
-    "allow_multiple_instances": allowMultipleInstances,
-    "work_dir": workDir,
-    "log_name": logName,
-    "task_before": taskBefore,
-    "task_after": taskAfter,
   };
 
+  // allow_multiple_instances / log_name：面板 v2.20.0+
+  if (includeInstanceConfig) {
+    payload["allow_multiple_instances"] = allowMultipleInstances;
+    payload["log_name"] = logName;
+  }
+
+  // work_dir：面板 v2.21.0+
+  if (includeWorkDir) {
+    payload["work_dir"] = workDir;
+  }
+
+  // task_before / task_after：面板 v2.16.3+
+  if (includeTaskHooks) {
+    payload["task_before"] = taskBefore;
+    payload["task_after"] = taskAfter;
+  }
+
+  // extra_schedules：面板 v2.16.3+
   if (includeExtraSchedules) {
     payload["extra_schedules"] = extraSchedules
         .map((e) => <String, dynamic>{"schedule": e})
         .toList();
   }
 
+  // 队列与补跑：仅面板 v2.25 预发布版支持
   if (skipIfPending != null) {
     payload["skip_if_pending"] = skipIfPending;
     payload["max_queue_wait"] = maxQueueWait;

@@ -98,23 +98,61 @@ class Api {
 
   /// 任务列表（官方分页 + 搜索 + filters）
   ///
-  /// [filters] 为官方对象结构，如 `{"status":[0]}`（status 必须数组，
-  /// 含 2 时面板会联动 isDisabled=1）。
+  /// 版本差异：
+  /// - v2.13.9 的 query Joi 只接受 `searchText/page/size/t`，不识别
+  ///   `searchValue` 与 `filters`；
+  /// - v2.14.0+ 改用 `searchValue`；
+  /// - v2.16.2+ 的 `filters` 才真正可用。
   Future<HttpResponse<TaskBean2>> crons2_13_09({
     int page = 1,
     int size = 100,
     String search = "",
     Map<String, dynamic>? filters,
   }) async {
-    return await getIt<Http>(
-      instanceName: index.toString(),
-    ).get<TaskBean2>(getIt<Url>(instanceName: index.toString()).tasks, {
-      "page": "$page",
-      "size": "$size",
-      "searchValue": search,
-      "searchText": search,
-      if (filters != null && filters.isNotEmpty) "filters": jsonEncode(filters),
-    });
+    final Http http = getIt<Http>(instanceName: index.toString());
+    final Url url = getIt<Url>(instanceName: index.toString());
+    final int code = _system?.versionCode ?? 0;
+
+    Map<String, String> buildQuery({
+      required bool useSearchText,
+      required bool includeFilters,
+    }) {
+      return <String, String>{
+        "page": "$page",
+        "size": "$size",
+        if (useSearchText) "searchText": search else "searchValue": search,
+        if (includeFilters && filters != null && filters.isNotEmpty)
+          "filters": jsonEncode(filters),
+      };
+    }
+
+    if (code > 0 && code < 21400) {
+      // v2.13.9：仅发送 Joi 允许的字段
+      return await http.get<TaskBean2>(
+        url.tasks,
+        buildQuery(useSearchText: true, includeFilters: false),
+      );
+    }
+    if (code > 0 && code < 21602) {
+      // v2.14.0 ~ v2.16.1：filter 尚未可靠生效，交由客户端按 Tab 筛选
+      return await http.get<TaskBean2>(
+        url.tasks,
+        buildQuery(useSearchText: false, includeFilters: false),
+      );
+    }
+
+    final HttpResponse<TaskBean2> modern = await http.get<TaskBean2>(
+      url.tasks,
+      buildQuery(useSearchText: false, includeFilters: true),
+    );
+    if (modern.success || code != 0) {
+      return modern;
+    }
+    // 版本未知：若新版参数被旧面板 Joi 拒绝，再用 v2.13.9 兼容参数重试一次
+    return await http.get<TaskBean2>(
+      url.tasks,
+      buildQuery(useSearchText: true, includeFilters: false),
+    );
   }
 
   Future<HttpResponse<List<TaskBean>>> crons() async {

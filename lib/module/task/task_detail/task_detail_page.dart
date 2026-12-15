@@ -14,7 +14,8 @@ import 'package:qinglong_app/base/ui/loading_widget.dart';
 import 'package:qinglong_app/module/task/add_task_page.dart';
 import 'package:qinglong_app/module/task/intime_log/intime_log_page.dart';
 import 'package:qinglong_app/module/task/cron_instance_page.dart';
-import 'package:qinglong_app/main.dart' show logger;
+import 'package:qinglong_app/main.dart' show getIt, logger;
+import 'package:qinglong_app/module/home/system_bean.dart';
 import 'package:qinglong_app/module/task/task_bean.dart';
 import 'package:qinglong_app/utils/extension.dart';
 import 'package:qinglong_app/utils/utils.dart';
@@ -413,6 +414,10 @@ class TaskDetailPageState extends ConsumerState<TaskDetailPage>
                   title: "运行实例",
                   icon: CupertinoIcons.doc_on_doc,
                   onTap: () {
+                    if (!_supportsVersion(22100)) {
+                      "运行实例需要面板 v2.21.0 及以上版本".toast();
+                      return;
+                    }
                     Navigator.of(context).push(
                       CupertinoPageRoute(
                         builder: (context) => CronInstancePage(
@@ -458,8 +463,24 @@ class TaskDetailPageState extends ConsumerState<TaskDetailPage>
     );
   }
 
-  /// 设置任务标签（官方 POST/DELETE /crons/labels）
+  bool _supportsVersion(int minCode) {
+    try {
+      final SystemBean bean = getIt<SystemBean>(
+        instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+            .toString(),
+      );
+      return bean.versionCode == 0 || bean.versionCode >= minCode;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// 设置任务标签（官方 POST/DELETE /crons/labels，面板 v2.12.1+）
   Future<void> editTaskLabels() async {
+    if (!_supportsVersion(21201)) {
+      "设置标签需要面板 v2.12.1 及以上版本".toast();
+      return;
+    }
     final int? id = widget.taskBean.id;
     if (id == null) {
       "该面板任务 ID 不是数字，无法设置标签".toast();
@@ -646,6 +667,10 @@ class TaskDetailPageState extends ConsumerState<TaskDetailPage>
 
   /// 拉取任务最新详情，避免详情页状态与列表数据陈旧
   Future<void> refreshTaskDetail() async {
+    // /crons/detail 从 v2.16.2 起提供，旧版静默跳过刷新
+    if (!_supportsVersion(21602)) {
+      return;
+    }
     final int? id =
         widget.taskBean.id ?? int.tryParse(widget.taskBean.sId ?? "");
     if (id == null) {

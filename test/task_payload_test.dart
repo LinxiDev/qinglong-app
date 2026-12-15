@@ -3,7 +3,7 @@ import 'package:qinglong_app/module/task/task_payload.dart';
 
 void main() {
   group('buildTaskPayload', () {
-    test('包含 v2.25 新增字段', () {
+    test('包含全部高级字段', () {
       final Map<String, dynamic> payload = buildTaskPayload(
         name: '每日签到',
         command: 'task sign.py',
@@ -34,6 +34,47 @@ void main() {
         <String, String>{'schedule': '30 9 * * *'},
         <String, String>{'schedule': '0 12 * * *'},
       ]);
+    });
+
+    test('低版本按字段组裁剪，保留该版本支持的字段', () {
+      final Map<String, dynamic> payload = buildTaskPayload(
+        name: 'v2.16.3 任务',
+        command: 'echo 1',
+        schedule: '0 1 * * *',
+        allowMultipleInstances: 1,
+        workDir: '/ql',
+        logName: 'x.log',
+        taskBefore: 'echo before',
+        taskAfter: 'echo after',
+        includeInstanceConfig: false,
+        includeWorkDir: false,
+        includeTaskHooks: true,
+        extraSchedules: <String>['0 2 * * *'],
+      );
+
+      expect(payload.containsKey('allow_multiple_instances'), isFalse);
+      expect(payload.containsKey('work_dir'), isFalse);
+      expect(payload.containsKey('log_name'), isFalse);
+      expect(payload['task_before'], 'echo before');
+      expect(payload['task_after'], 'echo after');
+      expect(payload['extra_schedules'], <Map<String, String>>[
+        <String, String>{'schedule': '0 2 * * *'},
+      ]);
+    });
+
+    test('仅基础字段时不含任何高级字段', () {
+      final Map<String, dynamic> payload = buildTaskPayload(
+        name: '基础任务',
+        command: 'echo 1',
+        schedule: '0 1 * * *',
+        allowMultipleInstances: 1,
+        includeInstanceConfig: false,
+        includeWorkDir: false,
+        includeTaskHooks: false,
+        includeExtraSchedules: false,
+      );
+
+      expect(payload.keys.toSet(), <String>{'name', 'command', 'schedule'});
     });
 
     test('非 cron 定时（manual/on_boot）不发送额外规则与排队字段', () {

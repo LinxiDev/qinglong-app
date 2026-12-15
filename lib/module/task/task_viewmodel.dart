@@ -105,6 +105,9 @@ class TaskViewModel extends BaseViewModel {
   /// 当前 Tab：0 全部 / 1 运行中 / 2 空闲中 / 3 已禁用
   int currentTab = 0;
 
+  /// 服务端状态筛选（filters）从 v2.16.2 起才可靠生效
+  bool _supportsServerFilters = true;
+
   /// Tab 切换时仅列表区显示 loading，保持搜索框与状态栏可交互
   bool tabLoading = false;
 
@@ -197,17 +200,20 @@ class TaskViewModel extends BaseViewModel {
       // 仍未知时按新版分页接口尝试；接口不可用会走失败提示
       systemBean = SystemBean(version: "2.13.9", fromAutoGet: false);
     }
+    _supportsServerFilters = systemBean.isUpperVersion2_16_2();
     if (isLoading && list.isEmpty) {
       loading(notify: true);
     }
     final int requestSeq = ++_requestSeq;
 
     if (systemBean.isUpperVersion2_13_9()) {
+      // v2.13.9 ~ v2.16.1 的 filters 尚不可用，改为一次拉取后在本地分 Tab
+      final bool localFilter = !_supportsServerFilters;
       var temp = await SingleAccountPageState.ofApi(context).crons2_13_09(
         page: 1,
-        size: pageSize,
+        size: localFilter ? 1000 : pageSize,
         search: lastSearch,
-        filters: _tabFilters(),
+        filters: localFilter ? null : _tabFilters(),
       );
       if (requestSeq != _requestSeq) {
         return;
@@ -218,11 +224,18 @@ class TaskViewModel extends BaseViewModel {
         list.addAll(data);
         page = 1;
         final int? serverTotal = temp.bean?.total;
-        total = serverTotal ?? data.length;
-        hasMore = serverTotal != null
-            ? data.length < serverTotal
-            : data.length >= pageSize;
-        if (currentTab == 1) {
+        total = localFilter ? data.length : (serverTotal ?? data.length);
+        hasMore = localFilter
+            ? false
+            : (serverTotal != null
+                  ? data.length < serverTotal
+                  : data.length >= pageSize);
+        if (localFilter) {
+          // sortList 同时会把 running / idle / disabled 按状态重新填充
+          if (context.mounted) {
+            sortList(context);
+          }
+        } else if (currentTab == 1) {
           running.clear();
           running.addAll(data);
         } else if (currentTab == 2) {
@@ -315,6 +328,9 @@ class TaskViewModel extends BaseViewModel {
 
   Future<void> loadMore(BuildContext context) async {
     if (loadingMore || !hasMore || currentTab == 2) {
+      return;
+    }
+    if (!_supportsServerFilters) {
       return;
     }
     loadingMore = true;

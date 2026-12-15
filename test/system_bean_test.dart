@@ -21,6 +21,18 @@ void main() {
     });
 
     test('新版本能力判断', () {
+      expect(SystemBean(version: "2.12.1").isUpperVersion2_12_1(), isTrue);
+      expect(SystemBean(version: "2.12.0").isUpperVersion2_12_1(), isFalse);
+      expect(SystemBean(version: "2.16.2").isUpperVersion2_16_2(), isTrue);
+      expect(SystemBean(version: "2.16.1").isUpperVersion2_16_2(), isFalse);
+      expect(SystemBean(version: "2.16.3").isUpperVersion2_16_3(), isTrue);
+      expect(SystemBean(version: "2.16.2").isUpperVersion2_16_3(), isFalse);
+      expect(SystemBean(version: "2.18.2").isUpperVersion2_18_2(), isTrue);
+      expect(SystemBean(version: "2.18.1").isUpperVersion2_18_2(), isFalse);
+      expect(SystemBean(version: "2.19.0").isUpperVersion2_19_0(), isTrue);
+      expect(SystemBean(version: "2.18.9").isUpperVersion2_19_0(), isFalse);
+      expect(SystemBean(version: "2.20.0").isUpperVersion2_20_0(), isTrue);
+      expect(SystemBean(version: "2.19.9").isUpperVersion2_20_0(), isFalse);
       expect(SystemBean(version: "2.21.0").isUpperVersion2_21_0(), isTrue);
       expect(SystemBean(version: "2.20.9").isUpperVersion2_21_0(), isFalse);
       expect(SystemBean(version: "2.22.0").isUpperVersion2_22_0(), isTrue);
