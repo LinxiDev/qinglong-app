@@ -32,18 +32,39 @@ class Api {
     }
   }
 
-  /// 日志保留天数写入：官方新接口为 PUT /system/config/log-remove-frequency，
-  /// 旧面板（<2.17）仍为 PUT /system/log/remove，失败时回退一次
+  /// 日志保留天数写入：
+  /// - v2.17.0+：PUT /system/config/log-remove-frequency
+  /// - v2.16.2 / v2.16.3：PUT /system/config（整体配置，仅支持该字段）
+  /// - 更旧版本：PUT /system/log/remove
   Future<HttpResponse<String>> logDelTime(int time) async {
     final Http http = getIt<Http>(instanceName: index.toString());
     final Url url = getIt<Url>(instanceName: index.toString());
+    final int code = _system?.versionCode ?? 0;
+    if (code > 0 && code < 21700) {
+      if (code >= 21602) {
+        final legacy = await http.put<String>(url.systemConfigLegacy, {
+          "logRemoveFrequency": time,
+        });
+        if (legacy.success) {
+          return legacy;
+        }
+      }
+      return await http.put<String>(url.logDel, {"frequency": time});
+    }
     var response = await http.put<String>(url.logRemoveFrequency, {
       "logRemoveFrequency": time,
     });
-    if (!response.success) {
-      response = await http.put<String>(url.logDel, {"frequency": time});
+    if (response.success) {
+      return response;
     }
-    return response;
+    // 版本未知或记录不准时，依次尝试整体配置接口与旧接口
+    final legacyConfig = await http.put<String>(url.systemConfigLegacy, {
+      "logRemoveFrequency": time,
+    });
+    if (legacyConfig.success) {
+      return legacyConfig;
+    }
+    return await http.put<String>(url.logDel, {"frequency": time});
   }
 
   Future<HttpResponse<SystemBean>> system() async {
@@ -396,8 +417,8 @@ class Api {
   Future<HttpResponse<String>> content(String name) async {
     final Url url = getIt<Url>(instanceName: index.toString());
     final Http http = getIt<Http>(instanceName: index.toString());
-    // 2.22+ 已下线 /configs/:file，改用 /configs/detail?path=
-    if (_system?.isUpperVersion2_22_0() ?? false) {
+    // v2.17.0 起提供 /configs/detail?path=（v2.22+ 旧 /configs/:file 已下线）
+    if (_system?.isUpperVersion2_17_0() ?? false) {
       return await http.get<String>(url.configDetail, {"path": name});
     }
     final HttpResponse<String> legacy = await http.get<String>(
@@ -555,27 +576,51 @@ class Api {
   Future<HttpResponse<String>> taskLogDetail(String name, String path) async {
     final Http http = getIt<Http>(instanceName: index.toString());
     final Url url = getIt<Url>(instanceName: index.toString());
+    final int code = _system?.versionCode ?? 0;
+    final Map<String, String> detailQuery = {"file": name, "path": path};
+
     // 2.22+ 已下线 /logs/:file，改用 /logs/detail?file=&path=
-    if (_system?.isUpperVersion2_22_0() ?? false) {
-      return await http.get<String>(url.logsDetail, {
-        "file": name,
-        "path": path,
-      });
+    if (code >= 22200) {
+      return await http.get<String>(url.logsDetail, detailQuery);
     }
-    final HttpResponse<String> legacy;
-    if (_system?.isUpperVersion2_13_0() ?? false) {
-      legacy = await http.get<String>(
-        "${url.taskLogDetail}$name?path=$path",
-        null,
-      );
-    } else {
-      legacy = await http.get<String>("${url.taskLogDetail}$path/$name", null);
+
+    // v2.13.0 ~ v2.21：GET /logs/:file?path=
+    Future<HttpResponse<String>> fetchV13Style() =>
+        http.get<String>("${url.taskLogDetail}$name?path=$path", null);
+
+    // < v2.13.0：GET /logs/:dir/:file 或 /logs/:file
+    Future<HttpResponse<String>> fetchLegacyStyle() {
+      final String legacyPath = path.isEmpty
+          ? "${url.taskLogDetail}$name"
+          : "${url.taskLogDetail}$path/$name";
+      return http.get<String>(legacyPath, null);
     }
+
+    if (code >= 21300) {
+      final HttpResponse<String> response = await fetchV13Style();
+      if (response.success) {
+        return response;
+      }
+      return await http.get<String>(url.logsDetail, detailQuery);
+    }
+    if (code > 0) {
+      final HttpResponse<String> legacy = await fetchLegacyStyle();
+      if (legacy.success) {
+        return legacy;
+      }
+      return await fetchV13Style();
+    }
+
+    // 版本未知：依次尝试新旧路由，保证各版本都能命中
+    final HttpResponse<String> v13 = await fetchV13Style();
+    if (v13.success) {
+      return v13;
+    }
+    final HttpResponse<String> legacy = await fetchLegacyStyle();
     if (legacy.success) {
       return legacy;
     }
-    // 版本号未知或记录不准时，旧接口可能已返回 410，回退新接口
-    return await http.get<String>(url.logsDetail, {"file": name, "path": path});
+    return await http.get<String>(url.logsDetail, detailQuery);
   }
 
   Future<HttpResponse<List<ScriptData>>> scripts() async {
@@ -1267,7 +1312,14 @@ class Api {
     final Url url = getIt<Url>(instanceName: index.toString());
     final bool modern = _system?.isUpperVersion2_21_0() ?? false;
     if (modern) {
-      return await http.get<String>(url.configSamples, null);
+      final HttpResponse<String> response = await http.get<String>(
+        url.configSamples,
+        null,
+      );
+      if (response.success) {
+        return response;
+      }
+      return await http.get<String>(url.configSample, null);
     }
     final HttpResponse<String> legacy = await http.get<String>(
       url.configSample,
