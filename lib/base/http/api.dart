@@ -33,7 +33,7 @@ class Api {
   }
 
   /// 日志保留天数写入：官方新接口为 PUT /system/config/log-remove-frequency，
-  /// 旧面板（<2.23）仍为 PUT /system/log/remove，失败时回退一次
+  /// 旧面板（<2.17）仍为 PUT /system/log/remove，失败时回退一次
   Future<HttpResponse<String>> logDelTime(int time) async {
     final Http http = getIt<Http>(instanceName: index.toString());
     final Url url = getIt<Url>(instanceName: index.toString());
@@ -531,14 +531,25 @@ class Api {
   }
 
   Future<HttpResponse<List<TaskLogBean>>> taskLog() async {
-    return await getIt<Http>(instanceName: index.toString())
+    final Http http = getIt<Http>(instanceName: index.toString());
+    final Url url = getIt<Url>(instanceName: index.toString());
+    // v2.13.0 起日志列表返回 data，旧版为 dirs
+    final bool modern = _system?.isUpperVersion2_13_0() ?? false;
+    final HttpResponse<List<TaskLogBean>> primary = await http
         .get<List<TaskLogBean>>(
-          getIt<Url>(instanceName: index.toString()).taskLog,
+          url.taskLog,
           null,
-          serializationName: (_system?.isUpperVersion2_12_2() ?? false)
-              ? "data"
-              : "dirs",
+          serializationName: modern ? "data" : "dirs",
         );
+    if (!primary.success || primary.bean != null) {
+      return primary;
+    }
+    // 版本记录不准或缺失时，换另一种响应字段再试一次
+    return await http.get<List<TaskLogBean>>(
+      url.taskLog,
+      null,
+      serializationName: modern ? "dirs" : "data",
+    );
   }
 
   Future<HttpResponse<String>> taskLogDetail(String name, String path) async {
@@ -635,10 +646,27 @@ class Api {
   }
 
   Future<HttpResponse<String>> scriptDetail(String name, String? path) async {
-    return await getIt<Http>(instanceName: index.toString()).get<String>(
-      getIt<Url>(instanceName: index.toString()).scriptDetailForReadFile,
-      {"file": name, "path": path},
+    final Http http = getIt<Http>(instanceName: index.toString());
+    final Url url = getIt<Url>(instanceName: index.toString());
+    final int code = _system?.versionCode ?? 0;
+    final String legacyPath =
+        "${url.scriptDetail}/${Uri.encodeComponent(name)}";
+    final Map<String, String> legacyQuery = {"path": path ?? ""};
+    final Map<String, String> detailQuery = {"file": name, "path": path ?? ""};
+
+    // /scripts/detail 从 v2.18.2 起提供；旧 /scripts/:file 在 v2.22 返回 410
+    if (code >= 21802) {
+      return await http.get<String>(url.scriptDetailForReadFile, detailQuery);
+    }
+    final HttpResponse<String> legacy = await http.get<String>(
+      legacyPath,
+      legacyQuery,
     );
+    if (legacy.success) {
+      return legacy;
+    }
+    // 版本未知或记录不准时：旧接口可能已返回 410，回退新接口
+    return await http.get<String>(url.scriptDetailForReadFile, detailQuery);
   }
 
   Future<HttpResponse<List<DependencyBean>>> dependencies(String type) async {
@@ -1142,7 +1170,7 @@ class Api {
     );
   }
 
-  /// 读取日志内容分块（offset/limit/tail）
+  /// 读取日志内容（v2.22+ 支持 offset/limit/tail 分块，旧版返回全文）
   Future<HttpResponse<String>> logDetailChunk(
     String file,
     String path, {
@@ -1150,6 +1178,10 @@ class Api {
     int? limit,
     bool tail = false,
   }) async {
+    if (!(_system?.isUpperVersion2_22_0() ?? false)) {
+      // 旧版 /logs/detail 尚不支持分块参数，统一走兼容的新旧日志详情接口
+      return await taskLogDetail(file, path);
+    }
     return await getIt<Http>(instanceName: index.toString())
         .get<String>(getIt<Url>(instanceName: index.toString()).logsDetail, {
           "file": file,
@@ -1201,8 +1233,19 @@ class Api {
   }
 
   Future<HttpResponse<NullResponse>> deactivateTwoFactor() async {
-    return await getIt<Http>(instanceName: index.toString()).put<NullResponse>(
-      getIt<Url>(instanceName: index.toString()).twoFactorDeactivate,
+    final Http http = getIt<Http>(instanceName: index.toString());
+    final Url url = getIt<Url>(instanceName: index.toString());
+    final bool modern = _system?.isUpperVersion2_21_0() ?? false;
+    final HttpResponse<NullResponse> response = await http.put<NullResponse>(
+      modern ? url.twoFactorDeactivate : url.twoFactorDeactivateOld,
+      <String, dynamic>{},
+    );
+    if (response.success) {
+      return response;
+    }
+    // 版本未知或记录不准时，在 /deactive（<=2.20）与 /deactivate（2.21+）间回退
+    return await http.put<NullResponse>(
+      modern ? url.twoFactorDeactivateOld : url.twoFactorDeactivate,
       <String, dynamic>{},
     );
   }

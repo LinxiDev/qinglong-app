@@ -51,6 +51,23 @@ class ScriptDetailPageState extends ConsumerState<ScriptDetailPage>
     return languageModeForFileName(title);
   }
 
+  SystemBean? get _systemBean {
+    try {
+      return getIt<SystemBean>(
+        instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+            .toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 版本未知时允许尝试，避免版本号获取失败导致入口被误禁用
+  bool _supportsVersion(int minCode) {
+    final SystemBean? bean = _systemBean;
+    return bean == null || bean.versionCode == 0 || bean.versionCode >= minCode;
+  }
+
   @override
   void initState() {
     options = CodeMirrorOptions(
@@ -126,19 +143,7 @@ class ScriptDetailPageState extends ConsumerState<ScriptDetailPage>
         title: "历史版本",
         icon: CupertinoIcons.time,
         onTap: () {
-          // 历史版本接口 v2.23+ 才提供；版本未知时直接尝试，避免误判导致入口不可用
-          SystemBean? bean;
-          try {
-            bean = getIt<SystemBean>(
-              instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
-                  .toString(),
-            );
-          } catch (_) {
-            bean = null;
-          }
-          if (bean != null &&
-              bean.versionCode > 0 &&
-              !bean.isUpperVersion2_23_0()) {
+          if (!_supportsVersion(22300)) {
             "历史版本功能需要面板 v2.23 及以上版本".toast();
             return;
           }
@@ -190,6 +195,10 @@ class ScriptDetailPageState extends ConsumerState<ScriptDetailPage>
         title: "重命名",
         icon: CupertinoIcons.pencil_ellipsis_rectangle,
         onTap: () async {
+          if (!_supportsVersion(21602)) {
+            "重命名功能需要面板 v2.16.2 及以上版本".toast();
+            return;
+          }
           final TextEditingController nameController = TextEditingController(
             text: widget.title,
           );

@@ -388,6 +388,9 @@ class Url {
 
   String get twoFactorDeactivate => p("/user/two-factor/deactivate");
 
+  /// v2.20 及以前官方路径拼写为 deactive（v2.21 修正为 deactivate）
+  String get twoFactorDeactivateOld => p("/user/two-factor/deactive");
+
   // ---------------- 配置与系统 ----------------
   String get configSamples => p("/configs/samples");
 

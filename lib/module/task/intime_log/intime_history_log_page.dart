@@ -76,6 +76,20 @@ class InTimeHistoryLogPageState extends State<InTimeHistoryLogPage>
                   title: "下载",
                   icon: CupertinoIcons.cloud_download,
                   onTap: () async {
+                    try {
+                      final SystemBean bean = getIt<SystemBean>(
+                        instanceName:
+                            (SingleAccountPageState.of(context)?.index ?? 0)
+                                .toString(),
+                      );
+                      if (bean.versionCode > 0 &&
+                          !bean.isUpperVersion2_19_0()) {
+                        "日志下载需要面板 v2.19.0 及以上版本".toast();
+                        return;
+                      }
+                    } catch (_) {
+                      // 版本未知时继续尝试
+                    }
                     EasyLoading.show(status: "下载中");
                     final response = await SingleAccountPageState.ofApi(context)
                         .downloadLog(widget.title, widget.path);
