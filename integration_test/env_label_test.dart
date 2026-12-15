@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:qinglong_app/main.dart' as app;
 
 import 'test_support.dart';
 
@@ -94,7 +93,7 @@ void main() {
         reason: '变量 labels 应包含 qa',
       );
 
-      app.main();
+      qaLaunchApp();
       await qaSettle(tester, 12);
 
       if (find.text('账号登录').evaluate().isNotEmpty) {

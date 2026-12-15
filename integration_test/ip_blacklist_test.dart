@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qinglong_app/main.dart' as app;
 
 import 'test_support.dart';
 
@@ -56,7 +55,7 @@ void main() {
       );
     }
 
-    app.main();
+    qaLaunchApp();
     await qaSettle(tester, 10);
 
     if (find.text('账号登录').evaluate().isNotEmpty) {

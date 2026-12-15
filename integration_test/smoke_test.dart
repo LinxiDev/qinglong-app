@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qinglong_app/main.dart' as app;
 
 import 'test_support.dart';
 
@@ -137,14 +136,12 @@ void main() {
   }
 
   testWidgets('遍历主要页面', (WidgetTester tester) async {
-    final ErrorWidgetBuilder originalErrorBuilder = ErrorWidget.builder;
-    app.main();
+    qaLaunchApp();
     await qaSettle(tester, 10);
 
     if (find.text('账号登录').evaluate().isNotEmpty) {
       // ignore: avoid_print
       print('APP_SMOKE: 未登录（token 失效），仅验证登录页可渲染');
-      ErrorWidget.builder = originalErrorBuilder;
       return;
     }
 
@@ -226,7 +223,6 @@ void main() {
       // ignore: avoid_print
       print('  FAIL $item');
     }
-    ErrorWidget.builder = originalErrorBuilder;
     expect(failed, isEmpty, reason: '存在页面异常: $failed');
   });
 }

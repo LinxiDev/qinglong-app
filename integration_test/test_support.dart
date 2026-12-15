@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qinglong_app/main.dart' as app;
 
 /// 集成测试统一约定：
 /// 1. 所有新增数据必须以 [qaPrefix] 开头，便于识别、统计与清理；
@@ -120,4 +121,20 @@ Future<bool> qaTapTab(WidgetTester tester, String label) async {
   );
   await qaSettle(tester, 4);
   return true;
+}
+
+/// 启动应用并自动保护 [ErrorWidget.builder]。
+///
+/// lib/main.dart 的 main() 会全局覆盖 ErrorWidget.builder 以展示自定义错误页，
+/// 集成测试 binding 会在 postTest 校验该静态值未被测试改动，否则报：
+/// "The value of ErrorWidget.builder was changed by the test."
+///
+/// 通过 addTearDown 恢复，保证断言失败、提前 return 等所有退出路径都会还原；
+/// testWidgets 中测试体内注册的 tearDown 会先于 binding.postTest 执行。
+void qaLaunchApp() {
+  final ErrorWidgetBuilder originalBuilder = ErrorWidget.builder;
+  addTearDown(() {
+    ErrorWidget.builder = originalBuilder;
+  });
+  app.main();
 }
