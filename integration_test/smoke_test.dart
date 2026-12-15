@@ -1,45 +1,25 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qinglong_app/main.dart' as app;
 
+import 'test_support.dart';
+
 /// 在 Linux 桌面上真实运行 App，按入口遍历主要页面，
 /// 断言每一步都没有未捕获异常。
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
   // 桌面端缺少 quick_actions / local_auth 等插件实现，忽略这类平台异常
-  bool ignorable(Object? e) {
-    if (e == null) return true;
-    if (e is MissingPluginException) return true;
-    final String text = e.toString();
-    return text.contains('MissingPlatformDirectoryException') ||
-        text.contains('Unable to get application documents directory') ||
-        text.contains('quick_actions') ||
-        text.contains('local_auth') ||
-        text.contains('webview_flutter');
-  }
-
-  FlutterError.onError = (FlutterErrorDetails details) {
-    if (ignorable(details.exception)) return;
-    FlutterError.presentError(details);
-  };
+  qaInstallErrorHandler();
 
   final List<String> visited = <String>[];
   final List<String> failed = <String>[];
   final List<String> skipped = <String>[];
 
-  Future<void> settle(WidgetTester tester, [int seconds = 3]) async {
-    for (int i = 0; i < seconds * 4; i++) {
-      await tester.pump(const Duration(milliseconds: 250));
-    }
-  }
-
   Future<void> capture(WidgetTester tester, String label) async {
     final Object? error = tester.takeException();
-    if (!ignorable(error)) {
+    if (!qaIgnorable(error)) {
       failed.add('$label -> $error');
     } else {
       visited.add(label);
@@ -74,7 +54,7 @@ void main() {
           Offset(size.width / 2, size.height * 0.62),
           const Offset(0, 800),
         );
-        await settle(tester, 1);
+        await qaSettle(tester, 1);
       }
     }
     for (int i = 0; i < 12; i++) {
@@ -84,7 +64,7 @@ void main() {
         Offset(size.width / 2, size.height * 0.62),
         const Offset(0, -240),
       );
-      await settle(tester, 2);
+      await qaSettle(tester, 2);
     }
   }
 
@@ -92,7 +72,7 @@ void main() {
     final Finder backIcon = find.byIcon(CupertinoIcons.left_chevron);
     if (backIcon.evaluate().isEmpty) return;
     await tester.tap(backIcon.first, warnIfMissed: false);
-    await settle(tester, 2);
+    await qaSettle(tester, 2);
     await capture(tester, '<返回>');
   }
 
@@ -103,7 +83,7 @@ void main() {
       Offset(size.width / 2, size.height * 0.62),
       const Offset(0, -600),
     );
-    await settle(tester, 1);
+    await qaSettle(tester, 1);
   }
 
   Future<bool> tapText(WidgetTester tester, String text) async {
@@ -111,13 +91,13 @@ void main() {
     if (finder.evaluate().isEmpty) return false;
     await ensureVisible(tester, finder);
     await tester.tap(finder.last, warnIfMissed: false);
-    await settle(tester, 3);
+    await qaSettle(tester, 3);
     await capture(tester, text);
     // 弹窗型入口（如日志设置），关闭弹窗即视为通过
     final Finder cancel = find.text('取消');
     if (cancel.evaluate().isNotEmpty) {
       await tester.tap(cancel.last, warnIfMissed: false);
-      await settle(tester, 1);
+      await qaSettle(tester, 1);
       return true;
     }
     // 确认真的进入了二级页面（有返回箭头）；偶发点击落空时重试一次
@@ -126,7 +106,7 @@ void main() {
       // 滚动过程中元素可能被销毁/重建，重试前先确认仍然存在
       if (finder.evaluate().isNotEmpty) {
         await tester.tap(finder.last, warnIfMissed: false);
-        await settle(tester, 4);
+        await qaSettle(tester, 4);
       }
       if (find.byIcon(CupertinoIcons.left_chevron).evaluate().isEmpty) {
         // 打印目标位置，判断是否被悬浮按钮等遮挡
@@ -159,7 +139,7 @@ void main() {
   testWidgets('遍历主要页面', (WidgetTester tester) async {
     final ErrorWidgetBuilder originalErrorBuilder = ErrorWidget.builder;
     app.main();
-    await settle(tester, 10);
+    await qaSettle(tester, 10);
 
     if (find.text('账号登录').evaluate().isNotEmpty) {
       // ignore: avoid_print
@@ -170,7 +150,7 @@ void main() {
 
     // 我的（底部 tab，不校验返回箭头）
     await tester.tap(find.text('我的').last, warnIfMissed: false);
-    await settle(tester, 4);
+    await qaSettle(tester, 4);
     await capture(tester, '我的');
 
     // 脚本 / 依赖 / 订阅（位于我的页顶部卡片，先点再滚动）

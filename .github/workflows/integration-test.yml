@@ -172,7 +172,7 @@ jobs:
               req("/api/envs", "DELETE", ids)
 
           # 定时任务：仅删除测试前缀
-          crons = (req("/api/crons?page=1&size=50&searchText=")
+          crons = (req("/api/crons?page=1&size=100&searchValue=qa_ui_")
                    .get("data", {}).get("data") or [])
           ids = [c["id"] for c in crons
                  if str(c.get("name", "")).startswith("qa_ui_")]
@@ -189,6 +189,6 @@ jobs:
           print("清理完成：envs=",
                 len(req("/api/envs").get("data") or []),
                 "crons=",
-                len((req("/api/crons?page=1&size=50&searchText=")
+                len((req("/api/crons?page=1&size=100&searchValue=qa_ui_")
                      .get("data", {}).get("data") or [])))
           PY

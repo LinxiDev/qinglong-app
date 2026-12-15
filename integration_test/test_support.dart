@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
 /// 集成测试统一约定：
 /// 1. 所有新增数据必须以 [qaPrefix] 开头，便于识别、统计与清理；
 /// 2. 名称拼接 [qaRunId]，避免与历史残留或并发任务混淆；
@@ -46,6 +50,8 @@ Future<Map<String, dynamic>> qaApi(
 }
 
 Future<String?> qaLogin() async {
+  final String preset = (Platform.environment["QL_TOKEN"] ?? "").trim();
+  if (preset.isNotEmpty) return preset;
   final Map<String, dynamic> login = await qaApi(
     "POST",
     "/api/user/login",
@@ -56,4 +62,62 @@ Future<String?> qaLogin() async {
   );
   final String? token = (login["data"] as Map?)?["token"]?.toString();
   return (token == null || token.isEmpty) ? null : token;
+}
+
+/// 桌面端缺少部分插件实现，忽略这类平台异常。
+bool qaIgnorable(Object? e) {
+  if (e == null) return true;
+  if (e is MissingPluginException) return true;
+  final String t = e.toString();
+  return t.contains('MissingPlatformDirectoryException') ||
+      t.contains('Unable to get application documents directory') ||
+      t.contains('quick_actions') ||
+      t.contains('local_auth') ||
+      t.contains('webview_flutter') ||
+      t.contains('fluttertoast') ||
+      t.contains('showToast');
+}
+
+void qaInstallErrorHandler() {
+  FlutterError.onError = (FlutterErrorDetails d) {
+    if (qaIgnorable(d.exception)) return;
+    FlutterError.presentError(d);
+  };
+}
+
+Future<void> qaSettle(WidgetTester tester, [int seconds = 3]) async {
+  for (int i = 0; i < seconds * 4; i++) {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+}
+
+/// 在当前页搜索框输入关键字（搜索框是 CupertinoTextField，用 EditableText 兼容）
+Future<void> qaEnterSearch(WidgetTester tester, String keyword) async {
+  final Finder fields = find.byType(EditableText).hitTestable();
+  if (fields.evaluate().isEmpty) return;
+  await tester.enterText(fields.first, keyword);
+  await qaSettle(tester, 5);
+}
+
+Future<bool> qaTapTab(WidgetTester tester, String label) async {
+  final List<Element> elements = find.text(label).evaluate().toList();
+  if (elements.isEmpty) return false;
+  Element? best;
+  double bestDy = -1;
+  for (final Element e in elements) {
+    final RenderObject? ro = e.renderObject;
+    if (ro is! RenderBox || !ro.hasSize) continue;
+    final double dy = ro.localToGlobal(Offset.zero).dy;
+    if (dy > bestDy) {
+      bestDy = dy;
+      best = e;
+    }
+  }
+  if (best == null) return false;
+  await tester.tap(
+    find.byElementPredicate((Element e) => identical(e, best)),
+    warnIfMissed: false,
+  );
+  await qaSettle(tester, 4);
+  return true;
 }

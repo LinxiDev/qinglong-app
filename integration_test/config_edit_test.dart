@@ -1,74 +1,28 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:qinglong_app/main.dart' as app;
 import 'package:qinglong_app/module/code_editor/codemirror/io.dart';
 
+import 'test_support.dart';
+
 /// 配置文件编辑页：Android/iOS/桌面统一使用 re_editor 原生编辑器，
 /// 页面可打开、内容进入编辑器、可正常返回，而不是抛异常或展示空白。
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
-  bool ignorable(Object? e) {
-    if (e == null) return true;
-    if (e is MissingPluginException) return true;
-    final String t = e.toString();
-    return t.contains('MissingPlatformDirectoryException') ||
-        t.contains('Unable to get application documents directory') ||
-        t.contains('quick_actions') ||
-        t.contains('local_auth') ||
-        t.contains('fluttertoast') ||
-        t.contains('showToast');
-  }
-
-  FlutterError.onError = (FlutterErrorDetails d) {
-    if (ignorable(d.exception)) return;
-    FlutterError.presentError(d);
-  };
-
-  Future<void> settle(WidgetTester tester, [int seconds = 3]) async {
-    for (int i = 0; i < seconds * 4; i++) {
-      await tester.pump(const Duration(milliseconds: 250));
-    }
-  }
-
-  Future<bool> tapTab(WidgetTester tester, String label) async {
-    final List<Element> elements = find.text(label).evaluate().toList();
-    if (elements.isEmpty) return false;
-    Element? best;
-    double bestDy = -1;
-    for (final Element e in elements) {
-      final RenderObject? ro = e.renderObject;
-      if (ro is! RenderBox || !ro.hasSize) continue;
-      final double dy = ro.localToGlobal(Offset.zero).dy;
-      if (dy > bestDy) {
-        bestDy = dy;
-        best = e;
-      }
-    }
-    if (best == null) return false;
-    await tester.tap(
-      find.byElementPredicate((Element e) => identical(e, best)),
-      warnIfMissed: false,
-    );
-    await settle(tester, 4);
-    return true;
-  }
+  qaInstallErrorHandler();
 
   testWidgets('配置文件编辑页（原生编辑器）', (WidgetTester tester) async {
-    final ErrorWidgetBuilder original = ErrorWidget.builder;
     app.main();
-    await settle(tester, 10);
+    await qaSettle(tester, 10);
 
     if (find.text('账号登录').evaluate().isNotEmpty) {
       // ignore: avoid_print
       print('CFG_EDIT: 未登录，跳过');
-      ErrorWidget.builder = original;
       return;
     }
 
-    await tapTab(tester, '配置文件');
+    await qaTapTab(tester, '配置文件');
     final Finder configSh = find.text('config.sh');
     expect(configSh, findsWidgets, reason: '配置文件列表应有 config.sh');
 
@@ -77,7 +31,7 @@ void main() {
       await tester.tap(configSh.first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 60));
       await tester.tap(configSh.first, warnIfMissed: false);
-      await settle(tester, 4);
+      await qaSettle(tester, 4);
       if (find.text('编辑config.sh').evaluate().isNotEmpty) break;
     }
 
@@ -100,9 +54,7 @@ void main() {
       find.byIcon(CupertinoIcons.left_chevron).first,
       warnIfMissed: false,
     );
-    await settle(tester, 3);
+    await qaSettle(tester, 3);
     expect(find.text('编辑config.sh'), findsNothing, reason: '应返回配置文件列表');
-
-    ErrorWidget.builder = original;
   });
 }
