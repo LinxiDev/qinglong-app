@@ -126,6 +126,22 @@ class ScriptDetailPageState extends ConsumerState<ScriptDetailPage>
         title: "历史版本",
         icon: CupertinoIcons.time,
         onTap: () {
+          // 历史版本接口 v2.23+ 才提供；版本未知时直接尝试，避免误判导致入口不可用
+          SystemBean? bean;
+          try {
+            bean = getIt<SystemBean>(
+              instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
+                  .toString(),
+            );
+          } catch (_) {
+            bean = null;
+          }
+          if (bean != null &&
+              bean.versionCode > 0 &&
+              !bean.isUpperVersion2_23_0()) {
+            "历史版本功能需要面板 v2.23 及以上版本".toast();
+            return;
+          }
           Navigator.of(context)
               .push(
                 CupertinoPageRoute(

@@ -224,7 +224,7 @@ class Api {
     );
   }
 
-  /// 上传用户头像（multipart/form-data，字段名 avatar，面板 v2.24+ 支持）。
+  /// 上传用户头像（multipart/form-data，字段名 avatar，面板 v2.13+ 支持）。
   /// dio 发送 FormData 时会在分发阶段自动把 Content-Type 改写为
   /// multipart/form-data 并附带 boundary；t 参数由 TokenInterceptor 统一追加。
   Future<HttpResponse<NullResponse>> updateAvatar(String filePath) async {
@@ -357,13 +357,20 @@ class Api {
 
   Future<HttpResponse<String>> content(String name) async {
     final Url url = getIt<Url>(instanceName: index.toString());
-    // 2.23+ 已下线 /configs/:file，改用 /configs/detail?path=
-    if (_system?.isUpperVersion2_23_0() ?? false) {
-      return await getIt<Http>(instanceName: index.toString())
-          .get<String>(url.configDetail, {"path": name});
+    final Http http = getIt<Http>(instanceName: index.toString());
+    // 2.22+ 已下线 /configs/:file，改用 /configs/detail?path=
+    if (_system?.isUpperVersion2_22_0() ?? false) {
+      return await http.get<String>(url.configDetail, {"path": name});
     }
-    return await getIt<Http>(instanceName: index.toString())
-        .get<String>(url.configContent + name, null);
+    final HttpResponse<String> legacy = await http.get<String>(
+      url.configContent + name,
+      null,
+    );
+    if (legacy.success) {
+      return legacy;
+    }
+    // 版本号未知或记录不准时，旧接口可能已返回 410，回退新接口
+    return await http.get<String>(url.configDetail, {"path": name});
   }
 
   Future<HttpResponse<NullResponse>> saveFile(
@@ -497,33 +504,45 @@ class Api {
   }
 
   Future<HttpResponse<String>> taskLogDetail(String name, String path) async {
-    if (_system?.isUpperVersion2_23_0() ?? false) {
-      return await getIt<Http>(instanceName: index.toString()).get<String>(
-        getIt<Url>(instanceName: index.toString()).logsDetail,
-        {"file": name, "path": path},
-      );
+    final Http http = getIt<Http>(instanceName: index.toString());
+    final Url url = getIt<Url>(instanceName: index.toString());
+    // 2.22+ 已下线 /logs/:file，改用 /logs/detail?file=&path=
+    if (_system?.isUpperVersion2_22_0() ?? false) {
+      return await http.get<String>(url.logsDetail, {
+        "file": name,
+        "path": path,
+      });
     }
+    final HttpResponse<String> legacy;
     if (_system?.isUpperVersion2_13_0() ?? false) {
-      return await getIt<Http>(instanceName: index.toString()).get<String>(
-        "${getIt<Url>(instanceName: index.toString()).taskLogDetail}$name?path=$path",
+      legacy = await http.get<String>(
+        "${url.taskLogDetail}$name?path=$path",
         null,
       );
     } else {
-      return await getIt<Http>(instanceName: index.toString()).get<String>(
-        "${getIt<Url>(instanceName: index.toString()).taskLogDetail}$path/$name",
-        null,
-      );
+      legacy = await http.get<String>("${url.taskLogDetail}$path/$name", null);
     }
+    if (legacy.success) {
+      return legacy;
+    }
+    // 版本号未知或记录不准时，旧接口可能已返回 410，回退新接口
+    return await http.get<String>(url.logsDetail, {"file": name, "path": path});
   }
 
   Future<HttpResponse<List<ScriptData>>> scripts() async {
-    return await getIt<Http>(instanceName: index.toString())
-        .get<List<ScriptData>>(
-          (_system?.isUpperVersion2_13_0() ?? false)
-              ? getIt<Url>(instanceName: index.toString()).scripts2
-              : getIt<Url>(instanceName: index.toString()).scripts,
-          null,
-        );
+    final Http http = getIt<Http>(instanceName: index.toString());
+    final Url url = getIt<Url>(instanceName: index.toString());
+    final bool modern = _system?.isUpperVersion2_13_0() ?? false;
+    final HttpResponse<List<ScriptData>> response = await http
+        .get<List<ScriptData>>(modern ? url.scripts2 : url.scripts, null);
+    if (response.success && response.bean != null) {
+      return response;
+    }
+    // 版本号未知或记录不准时，换另一套脚本列表接口兜底
+    return await http.get<List<ScriptData>>(
+      modern ? url.scripts : url.scripts2,
+      null,
+    );
   }
 
   Future<HttpResponse<NullResponse>> updateScript(
@@ -721,7 +740,7 @@ class Api {
 
   // ==================== 脚本：运行 / 停止 / 重命名 / 历史版本 ====================
 
-  /// 运行脚本（v2.23+），content 为空时运行磁盘上的现有内容
+  /// 运行脚本（v2.10.13+ 已有），content 为空时运行磁盘上的现有内容
   Future<HttpResponse<String>> runScript(
     String filename,
     String path, {

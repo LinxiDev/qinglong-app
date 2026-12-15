@@ -284,7 +284,7 @@ class Url {
         : "/api$path";
   }
 
-  // ---------------- 脚本（v2.23+ 新增运行/停止/重命名/历史版本） ----------------
+  // ---------------- 脚本（运行/停止/重命名旧版已支持，历史版本 v2.23+） ----------------
   String get scriptsRun => p("/scripts/run");
 
   String get scriptsStop => p("/scripts/stop");
@@ -297,7 +297,7 @@ class Url {
 
   String get scriptsHistoryRestore => p("/scripts/history/restore");
 
-  // ---------------- 定时任务（v2.22+ 新增预览/实例/触发历史） ----------------
+  // ---------------- 定时任务（实例 v2.21+；预览与触发历史 v2.25 预发布） ----------------
   String get cronPreview => p("/crons/preview");
 
   String get cronDetail => p("/crons/detail");
@@ -325,7 +325,7 @@ class Url {
   String get dashboardFailures => p("/dashboard/failures");
 
   // ---------------- 系统 ----------------
-  // 2.23+ 下线的旧接口替代：配置文件/日志内容统一走 /detail
+  // 2.22+ 下线的旧接口替代：配置文件/日志内容统一走 /detail
   String get configDetail => p("/configs/detail");
 
   String get logsDetail => p("/logs/detail");
@@ -349,7 +349,7 @@ class Url {
   String get ipBlacklist => p("/user/ip-blacklist");
 
   // ---------------- 用户资料 ----------------
-  /// 用户头像上传（multipart/form-data，字段名 avatar，面板 v2.24+ 支持）
+  /// 用户头像上传（multipart/form-data，字段名 avatar，面板 v2.13+ 支持）
   String get userAvatar => p("/user/avatar");
 
   // ---------------- 环境变量（置顶/重命名） ----------------

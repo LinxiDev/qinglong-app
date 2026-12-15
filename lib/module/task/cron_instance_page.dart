@@ -13,7 +13,7 @@ import 'package:qinglong_app/utils/utils.dart';
 
 import '../../main.dart';
 
-/// 任务运行实例（青龙 v2.22+）
+/// 任务运行实例（青龙 v2.21+）
 ///
 /// 展示任务的每一轮执行记录：运行中、排队、结束状态、退出码与耗时，
 /// 运行中的实例支持强制停止。

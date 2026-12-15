@@ -569,7 +569,7 @@ class OtherPageState extends ConsumerState<OtherPage>
                               "运行概览",
                               CupertinoIcons.chart_bar_alt_fill,
                               () {
-                                checkVersion("/dashboard", 22200);
+                                checkVersion("/dashboard", 22100);
                               },
                             ),
                           ),
@@ -578,7 +578,7 @@ class OtherPageState extends ConsumerState<OtherPage>
                               "通知日志",
                               CupertinoIcons.bell,
                               () {
-                                checkVersion("/notifyLog", 22300);
+                                checkVersion("/notifyLog", 22400);
                               },
                             ),
                           ),
@@ -857,7 +857,7 @@ class OtherPageState extends ConsumerState<OtherPage>
     );
   }
 
-  /// 安全获取当前账号的 SystemBean：首页异步注册，未注册时降级为低版本
+  /// 安全获取当前账号的 SystemBean：首页异步注册，未注册时标记为版本未知
   SystemBean get _systemBean {
     try {
       return getIt<SystemBean>(
@@ -865,13 +865,32 @@ class OtherPageState extends ConsumerState<OtherPage>
             .toString(),
       );
     } catch (e) {
-      return SystemBean(version: "2.10.13", fromAutoGet: false);
+      return SystemBean(version: "未知", fromAutoGet: false);
     }
   }
 
-  /// 新版面板能力做一次版本校验，避免老版本面板直接报错
-  void checkVersion(String route, int minVersionCode) {
-    if (_systemBean.versionCode < minVersionCode) {
+  /// 新版面板能力做一次版本校验；版本未知时先自动刷新 /api/system，避免误拦可用功能
+  Future<void> checkVersion(String route, int minVersionCode) async {
+    SystemBean bean = _systemBean;
+    if (bean.versionCode == 0) {
+      final response = await SingleAccountPageState.ofApi(context).system();
+      final String? version = response.bean?.version;
+      if (response.success && version != null && version.isNotEmpty) {
+        if (!mounted) {
+          return;
+        }
+        SingleAccountPageState.of(context)?.registerSystemBean(version, true);
+        bean = SystemBean(version: version, fromAutoGet: true);
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    if (bean.versionCode == 0) {
+      "获取面板版本失败，请刷新后重试".toast();
+      return;
+    }
+    if (bean.versionCode < minVersionCode) {
       "该功能需要面板版本 ${_formatVersionCode(minVersionCode)} 及以上".toast();
       return;
     }

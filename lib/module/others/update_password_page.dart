@@ -70,13 +70,13 @@ class _UpdatePasswordPageState extends ConsumerState<UpdatePasswordPage>
     }
   }
 
-  /// 面板 v2.24+ 才支持头像上传
+  /// 面板 v2.13+ 即支持头像上传
   bool get _supportAvatarUpload {
     try {
       return getIt<SystemBean>(
         instanceName: (SingleAccountPageState.of(context)?.index ?? 0)
             .toString(),
-      ).isUpperVersion2_24_0();
+      ).isUpperVersion2_13_0();
     } catch (e) {
       return false;
     }
@@ -85,7 +85,7 @@ class _UpdatePasswordPageState extends ConsumerState<UpdatePasswordPage>
   /// 选择图片并上传头像
   void _pickAndUploadAvatar() async {
     if (!_supportAvatarUpload) {
-      "当前面板版本过低，不支持更换头像（需要 v2.24+）".toast();
+      "当前面板版本过低，不支持更换头像（需要 v2.13+）".toast();
       return;
     }
     final List<PlatformFile> files = await FilePicker.pickFiles(

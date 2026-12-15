@@ -178,19 +178,24 @@ class TaskViewModel extends BaseViewModel {
       }
       return;
     }
-    final SystemBean systemBean = getIt<SystemBean>(
+    SystemBean systemBean = getIt<SystemBean>(
       instanceName: accountIndex.toString(),
     );
     if (systemBean.versionCode == 0) {
-      // 版本未知时不猜接口形态，提示用户重试；重试会先刷新 /api/system
-      tabLoading = false;
-      const String message = "获取版本号失败，请重试";
-      if (currentTab == 0) {
-        failed(message, notify: true);
-      } else {
-        failToast(message, notify: true);
+      // 版本未知时自动重新探测一次，避免仅因 /api/system 抖动导致任务列表不可用
+      await _refreshSystemVersion(context);
+      if (!context.mounted) {
+        return;
       }
-      return;
+      if (getIt.isRegistered<SystemBean>(
+        instanceName: accountIndex.toString(),
+      )) {
+        systemBean = getIt<SystemBean>(instanceName: accountIndex.toString());
+      }
+    }
+    if (systemBean.versionCode == 0) {
+      // 仍未知时按新版分页接口尝试；接口不可用会走失败提示
+      systemBean = SystemBean(version: "2.13.9", fromAutoGet: false);
     }
     if (isLoading && list.isEmpty) {
       loading(notify: true);

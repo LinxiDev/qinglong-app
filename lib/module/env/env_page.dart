@@ -1021,7 +1021,7 @@ class EnvItemCell extends StatelessWidget {
         .enableEnv(context, [bean.sId!], bean.status!);
   }
 
-  /// 置顶 / 取消置顶（面板 v2.22+）
+  /// 置顶 / 取消置顶（面板 v2.20+）
   Future<void> togglePinEnv(BuildContext context, WidgetRef ref) async {
     final int? envId = bean.id ?? int.tryParse(bean.sId ?? "");
     if (envId == null) {

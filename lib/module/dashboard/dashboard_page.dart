@@ -13,7 +13,7 @@ import 'package:qinglong_app/utils/extension.dart';
 
 import '../../main.dart';
 
-/// 运行概览（对应面板 v2.22+ 的仪表盘统计接口）
+/// 运行概览（对应面板 v2.21+ 的仪表盘统计接口，成功/失败排行需 v2.22+）
 ///
 /// 展示今日成功/失败、近 7 天趋势、耗时榜与执行次数榜。
 class DashboardPage extends ConsumerStatefulWidget {
