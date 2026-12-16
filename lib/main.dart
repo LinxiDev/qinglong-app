@@ -314,6 +314,11 @@ class MultiAccountPageState extends ConsumerState<MultiAccountPage>
         return RepaintBoundary(child: SingleAccountPage(index: i));
       });
     }
+    final int? firstActive =
+        getIt<MultiAccountUserInfoViewModel>().firstActiveSlot;
+    if (firstActive != null && firstActive < list.length) {
+      _index = firstActive;
+    }
     if (!openAuth) {
       authenticated = true;
     }

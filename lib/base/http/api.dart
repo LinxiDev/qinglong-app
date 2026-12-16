@@ -1265,10 +1265,11 @@ class Api {
 
   // ==================== 用户：登出 / 两步验证 ====================
 
-  Future<HttpResponse<NullResponse>> logout() async {
+  Future<HttpResponse<NullResponse>> logout({String? token}) async {
     return await getIt<Http>(instanceName: index.toString()).post<NullResponse>(
       getIt<Url>(instanceName: index.toString()).userLogout,
       <String, dynamic>{},
+      tokenOverride: token,
     );
   }
 

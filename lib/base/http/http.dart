@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import 'package:qinglong_app/base/http/token_interceptor.dart';
 import 'package:qinglong_app/base/http/url.dart';
@@ -14,11 +13,14 @@ import 'package:qinglong_app/utils/extension.dart';
 
 import '../../json.jc.dart';
 import '../../main.dart';
-import '../routes.dart';
+import '../account_session.dart';
 
 class Http {
   Dio? _dio;
   bool pushedLoginPage = false;
+
+  /// 手动退出/移除账号期间抑制 401 自动跳转和“身份已过期”提示
+  bool suppressAuthExit = false;
 
   String host;
   int index;
@@ -76,6 +78,12 @@ class Http {
     _dio = null;
   }
 
+  /// 重新进入登录流程前复位认证跳转状态
+  void prepareLogin() {
+    pushedLoginPage = false;
+    suppressAuthExit = false;
+  }
+
   /// 读取原始 JSON 对象（用于日志分块需要的 nextOffset/total 等
   /// 与 data 同级、会被 decodeResponse 丢弃的字段）
   Future<HttpResponse<Map<String, dynamic>>> getMap(
@@ -122,10 +130,19 @@ class Http {
     dynamic json, {
     bool compute = true,
     String serializationName = "data",
+    String? tokenOverride,
   }) async {
     try {
       _init();
-      var response = await _dio!.post(uri, data: json);
+      final Options? options =
+          (tokenOverride != null && tokenOverride.isNotEmpty)
+          ? Options(
+              headers: <String, dynamic>{
+                "Authorization": "Bearer $tokenOverride",
+              },
+            )
+          : null;
+      var response = await _dio!.post(uri, data: json, options: options);
 
       return decodeResponse<T>(response, serializationName, compute);
     } on DioException catch (e) {
@@ -165,17 +182,11 @@ class Http {
   }
 
   void exitLogin() {
-    if (!pushedLoginPage) {
-      "身份已过期,请重新登录".toast();
-      pushedLoginPage = true;
-
-      getIt<UserInfoViewModel>(instanceName: index.toString())
-          .exitLoginFocus(index);
-
-      getIt<GlobalKey<NavigatorState>>(instanceName: index.toString())
-          .currentState
-          ?.pushNamedAndRemoveUntil(Routes.routeLogin, (route) => false);
-    }
+    if (suppressAuthExit || pushedLoginPage) return;
+    pushedLoginPage = true;
+    suppressAuthExit = true;
+    "身份已过期,请重新登录".toast();
+    AccountSession.handleSessionExpired(index);
   }
 
   HttpResponse<T> exceptionHandler<T>(DioException e, String path) {

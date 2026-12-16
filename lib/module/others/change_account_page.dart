@@ -3,18 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
+import 'package:qinglong_app/base/account_session.dart';
 import 'package:qinglong_app/base/multi_account_userinfo_viewmodel.dart';
 import 'package:qinglong_app/base/single_account_page.dart';
-import 'package:qinglong_app/base/sp_const.dart';
 import 'package:qinglong_app/base/theme.dart';
 import 'package:qinglong_app/base/userinfo_viewmodel.dart';
 import 'package:qinglong_app/utils/extension.dart';
-import 'package:qinglong_app/utils/sp_utils.dart';
 
 import '../../main.dart';
 
 class ChangeAccountPage extends ConsumerStatefulWidget {
-  const ChangeAccountPage({super.key});
+  /// 退出/移除当前账号后作为槽位根页面展示时为 true：
+  /// 切换账号后不再 pop 当前页面，避免把空路由栈暴露出来。
+  final bool rootChooser;
+
+  const ChangeAccountPage({super.key, this.rootChooser = false});
 
   @override
   ChangeAccountPageState createState() => ChangeAccountPageState();
@@ -24,23 +27,18 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
   @override
   void initState() {
     super.initState();
-
     FocusManager.instance.primaryFocus?.unfocus();
-
-    WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-      if (MultiAccountUserInfoViewModel.maxAccount == 1 &&
-          SpUtil.getInt(spVIP, defValue: typeNormal) != typeNormal) {
-        "请杀掉App重新进入,即可启用多账号切换功能".toast();
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    int count = getIt<MultiAccountUserInfoViewModel>().tokenBeans.length + 1;
-    if (count > MultiAccountUserInfoViewModel.maxAccount) {
-      count = MultiAccountUserInfoViewModel.maxAccount;
-    }
+    final MultiAccountUserInfoViewModel store =
+        getIt<MultiAccountUserInfoViewModel>();
+    final List<int> slots = store.activeSlotIndices;
+    final int? freeSlot = store.firstFreeSlot();
+    final int currentIndex = SingleAccountPageState.of(context)?.index ?? 0;
+    final int itemCount = slots.length + (freeSlot != null ? 1 : 0);
+
     return Scaffold(
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: ref.watch(themeProvider).themeMode == modeDark
@@ -52,22 +50,25 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Align(
-                  alignment: Alignment.topLeft,
-                  child: GestureDetector(
-                    onTap: () {
-                      Navigator.of(context).pop();
-                    },
-                    behavior: HitTestBehavior.opaque,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 30,
-                        vertical: kToolbarHeight,
+                if (!widget.rootChooser)
+                  Align(
+                    alignment: Alignment.topLeft,
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.of(context).pop();
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 30,
+                          vertical: kToolbarHeight,
+                        ),
+                        child: Icon(CupertinoIcons.clear_thick, size: 24),
                       ),
-                      child: Icon(CupertinoIcons.clear_thick, size: 24),
                     ),
-                  ),
-                ),
+                  )
+                else
+                  const SizedBox(height: kToolbarHeight),
                 const SizedBox(height: 10),
                 Text(
                   "轻触账号以切换身份使用",
@@ -76,46 +77,62 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
                     fontSize: 22,
                   ),
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  "左滑可移除账号",
+                  style: TextStyle(
+                    color: ref.watch(themeProvider).themeColor.descColor(),
+                    fontSize: 12,
+                  ),
+                ),
                 const SizedBox(height: 10),
-
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 15),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 30),
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemBuilder: (context, index) {
-                      if (index >=
-                              getIt<MultiAccountUserInfoViewModel>()
-                                  .tokenBeans
-                                  .length ||
-                          (getIt<MultiAccountUserInfoViewModel>()
-                                      .tokenBeans
-                                      .length <
-                                  count &&
-                              index == count - 1)) {
-                        return addAccount(context, index);
-                      }
-
-                      var userInfo = getIt<UserInfoViewModel>(
-                        instanceName: index.toString(),
-                      );
-                      final int currentIndex =
-                          SingleAccountPageState.of(context)?.index ?? 0;
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          context
-                              .findAncestorStateOfType<MultiAccountPageState>()
-                              ?.updateIndex(index);
-                          Navigator.of(context).pop();
-                        },
-                        child: buildCell(userInfo, index, currentIndex),
-                      );
-                    },
-                    separatorBuilder: (_, _) => const SizedBox.shrink(),
-                    itemCount: count,
-                  ),
+                  child: itemCount == 0
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 40),
+                          child: Text(
+                            "暂无已登录账号",
+                            style: TextStyle(
+                              color: ref
+                                  .watch(themeProvider)
+                                  .themeColor
+                                  .descColor(),
+                              fontSize: 13,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 30),
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemBuilder: (BuildContext context, int index) {
+                            if (index >= slots.length) {
+                              return addAccount(context);
+                            }
+                            final int slot = slots[index];
+                            final UserInfoViewModel userInfo =
+                                getIt<UserInfoViewModel>(
+                                  instanceName: slot.toString(),
+                                );
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                context
+                                    .findAncestorStateOfType<
+                                      MultiAccountPageState
+                                    >()
+                                    ?.updateIndex(slot);
+                                if (!widget.rootChooser) {
+                                  Navigator.of(context).pop();
+                                }
+                              },
+                              child: buildCell(userInfo, slot, currentIndex),
+                            );
+                          },
+                          separatorBuilder: (_, _) => const SizedBox(height: 0),
+                          itemCount: itemCount,
+                        ),
                 ),
               ],
             ),
@@ -125,6 +142,15 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
     );
   }
 
+  String _aliasOf(UserInfoViewModel model) {
+    final String raw = (model.alias ?? '').trim();
+    if (raw.isNotEmpty) return raw;
+    final String userName = (model.userName ?? '').trim();
+    if (userName.isNotEmpty) return userName;
+    final String host = (model.host ?? '').trim();
+    return host.isEmpty ? '未命名面板' : host;
+  }
+
   Widget buildCell(UserInfoViewModel model, int index, int currentIndex) {
     final bool dark = ref.watch(themeProvider).themeMode == modeDark;
     final ThemeColors themeColor = ref.watch(themeProvider).themeColor;
@@ -132,17 +158,13 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
     final bool isCurrent = index == currentIndex;
     final bool logged = model.token != null && model.token!.isNotEmpty;
 
-    final String alias = (model.alias ?? "").trim().isNotEmpty
-        ? model.alias!.trim()
-        : "未命名面板";
-    final String host = model.host ?? "";
+    final String alias = _aliasOf(model);
+    final String host = model.host ?? '';
 
-    // 卡片内容（装饰由外层动态容器负责：滑动时方形、静止时圆角）
-    Widget child = Container(
+    final Widget child = Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          // 头像：取别名的第一个字符
           Container(
             width: 42,
             height: 42,
@@ -161,7 +183,6 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
             ),
           ),
           const SizedBox(width: 12),
-          // 别名在上、域名在下
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,7 +232,6 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
             ),
           ),
           const SizedBox(width: 8),
-          // 登录状态徽标
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -231,27 +251,11 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
         ],
       ),
     );
-    if (model.host == null || model.host!.isEmpty) {
-      return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: themeColor.settingBgColor(),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isCurrent
-                ? primary
-                : (dark ? const Color(0xFF2E2E31) : const Color(0xFFE6E8EC)),
-            width: isCurrent ? 1.5 : 1,
-          ),
-        ),
-        child: child,
-      );
-    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Slidable(
-        key: ValueKey(model.host),
+        key: ValueKey<String>('account_slot_$index'),
         endActionPane: ActionPane(
           motion: const StretchMotion(),
           extentRatio: 0.2,
@@ -259,47 +263,7 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
             SlidableAction(
               backgroundColor: const Color(0xffEA4D3E),
               onPressed: (_) {
-                if (model.token != null && model.token!.isNotEmpty) {
-                  "请先退出登录，再删除".toast();
-                  return;
-                }
-
-                showCupertinoDialog(
-                  context: context,
-                  useRootNavigator: false,
-                  builder: (childContext) => CupertinoAlertDialog(
-                    title: const Text("温馨提示"),
-                    content: const Text("确定删除吗?"),
-                    actions: [
-                      CupertinoDialogAction(
-                        child: const Text(
-                          "取消",
-                          style: TextStyle(color: Color(0xff999999)),
-                        ),
-                        onPressed: () {
-                          Navigator.of(childContext).pop();
-                        },
-                      ),
-                      CupertinoDialogAction(
-                        child: Text(
-                          "确定",
-                          style: TextStyle(
-                            color: ref.watch(themeProvider).primaryColor,
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.of(childContext).pop();
-                          getIt<MultiAccountUserInfoViewModel>()
-                              .removeHistoryAccount(model.host);
-                          getIt<UserInfoViewModel>(
-                            instanceName: index.toString(),
-                          ).clearCurrentInfo(index);
-                          setState(() {});
-                        },
-                      ),
-                    ],
-                  ),
-                );
+                _confirmRemove(model, index, isCurrent);
               },
               foregroundColor: Colors.white,
               icon: CupertinoIcons.delete,
@@ -341,16 +305,58 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
     );
   }
 
-  Widget addAccount(BuildContext context, int index) {
+  Future<void> _confirmRemove(
+    UserInfoViewModel model,
+    int index,
+    bool isCurrent,
+  ) async {
+    final String alias = _aliasOf(model);
+    final bool? confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (BuildContext dialogContext) => CupertinoAlertDialog(
+        title: Text(isCurrent ? "移除当前账号" : "移除账号"),
+        content: Text(
+          isCurrent
+              ? "「$alias」当前正在使用，移除后将退出登录并删除该账号配置，确定继续吗？"
+              : "确定移除「$alias」吗？该账号将退出登录并删除本地保存的信息。",
+        ),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text("取消", style: TextStyle(color: Color(0xff999999))),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            child: Text(isCurrent ? "退出并移除" : "移除"),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    AccountSession.removeAccountAt(index, isCurrent: isCurrent);
+    if (!mounted) return;
+    "账号已移除".toast();
+
+    if (isCurrent) {
+      Navigator.of(context).pushAndRemoveUntil(
+        AccountSession.changeAccountRootRoute(),
+        (Route<dynamic> route) => false,
+      );
+    } else {
+      setState(() {});
+    }
+  }
+
+  Widget addAccount(BuildContext context) {
     final bool dark = ref.watch(themeProvider).themeMode == modeDark;
     final ThemeColors themeColor = ref.watch(themeProvider).themeColor;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        context.findAncestorStateOfType<MultiAccountPageState>()?.updateIndex(
-          index,
-        );
-        Navigator.of(context).pop();
+        AccountSession.openAddAccount(context);
       },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

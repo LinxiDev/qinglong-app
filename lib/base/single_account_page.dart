@@ -29,6 +29,11 @@ class SingleAccountPage extends StatefulWidget {
 }
 
 class SingleAccountPageState extends State<SingleAccountPage> {
+  static final Map<int, SingleAccountPageState> _instances =
+      <int, SingleAccountPageState>{};
+
+  static SingleAccountPageState? forIndex(int index) => _instances[index];
+
   late int index;
 
   late ChangeNotifierProviderFamily<ConfigViewModel, String?> configProvider;
@@ -45,9 +50,29 @@ class SingleAccountPageState extends State<SingleAccountPage> {
   @override
   void initState() {
     index = widget.index;
+    _instances[index] = this;
     findLoginInfo();
     super.initState();
     registerGlobalKey();
+  }
+
+  @override
+  void dispose() {
+    if (identical(_instances[index], this)) {
+      _instances.remove(index);
+    }
+    super.dispose();
+  }
+
+  /// 账号退出/移除后重置该槽位的运行期缓存，避免重新登录其他账号时残留旧数据。
+  void resetAccountState() {
+    if (getIt.isRegistered<SystemBean>(instanceName: index.toString())) {
+      getIt.unregister<SystemBean>(instanceName: index.toString());
+    }
+    registerProvider();
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void registerProvider() {
@@ -206,21 +231,31 @@ class SingleAccountPageState extends State<SingleAccountPage> {
         getIt<MultiAccountUserInfoViewModel>().tokenBeans.length >
             widget.index) {
       var bean = getIt<MultiAccountUserInfoViewModel>().tokenBeans[index];
-      UserInfoBean history = getIt<MultiAccountUserInfoViewModel>()
-          .historyAccounts
-          .firstWhere(
+      final List<UserInfoBean> histories =
+          getIt<MultiAccountUserInfoViewModel>().historyAccounts;
+      UserInfoBean history = histories.firstWhere(
+        (element) =>
+            element.host == bean.host &&
+            bean.userName != null &&
+            element.userName == bean.userName,
+        orElse: () {
+          return histories.firstWhere(
             (element) => element.host == bean.host,
-            orElse: () {
-              return UserInfoBean();
-            },
+            orElse: () => UserInfoBean(),
           );
+        },
+      );
       UserInfoViewModel userInfoViewModel = UserInfoViewModel(
         token: bean.token,
         useSecret: bean.useSecretLogined,
         host: bean.host,
-        name: history.userName,
+        name: (bean.userName != null && bean.userName!.isNotEmpty)
+            ? bean.userName
+            : history.userName,
         password: history.password,
-        alias: history.alias,
+        alias: (bean.alias != null && bean.alias!.isNotEmpty)
+            ? bean.alias
+            : history.alias,
       );
 
       getIt.registerSingleton(

@@ -46,8 +46,9 @@ class UserInfoViewModel {
     String? host,
     String? token,
     bool useSecret,
-    String? alias,
-  ) {
+    String? alias, {
+    String? userName,
+  }) {
     if (host != null) {
       _host = host;
     }
@@ -60,6 +61,7 @@ class UserInfoViewModel {
       _token,
       _useSecertLogined,
       alias,
+      userName: userName ?? _userName,
     );
   }
 
@@ -147,14 +149,22 @@ class TokenBean {
   bool useSecretLogined = false;
   String? host;
   String? alias;
+  String? userName;
 
-  TokenBean({this.token, this.useSecretLogined = false, this.host, this.alias});
+  TokenBean({
+    this.token,
+    this.useSecretLogined = false,
+    this.host,
+    this.alias,
+    this.userName,
+  });
 
   TokenBean.fromJson(Map<String, dynamic> json) {
     token = json['token'];
     useSecretLogined = json['useSecretLogined'] ?? false;
     host = json['host'];
     alias = json['alias'];
+    userName = json['userName'];
   }
 
   Map<String, dynamic> toJson() {
@@ -163,6 +173,7 @@ class TokenBean {
     data['useSecretLogined'] = useSecretLogined;
     data['host'] = host;
     data['alias'] = alias;
+    data['userName'] = userName;
     return data;
   }
 }

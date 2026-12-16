@@ -99,14 +99,16 @@ class LoginHelper {
       response.bean?.token ?? "",
       false,
       alias,
+      userName: userName,
     );
-    if (rememberPassword) {
-      SingleAccountPageState.ofUserInfo(context)
-          .updateUserName(host, userName, password, !loginByUserName(), alias);
-    } else {
-      SingleAccountPageState.ofUserInfo(context)
-          .updateUserName(host, "", "", !loginByUserName(), alias);
-    }
+    // 始终保存用户名用于历史账号展示与区分；密码仅在记住密码时保存
+    SingleAccountPageState.ofUserInfo(context).updateUserName(
+      host,
+      userName,
+      rememberPassword ? password : "",
+      !loginByUserName(),
+      alias,
+    );
   }
 
   bool loginByUserName() {
