@@ -47,23 +47,58 @@ class AccountSession {
     );
   }
 
-  static void _showLoginInSlot(int index) {
+  static void _showLoginInSlot(
+    int index, {
+    bool returnToAccountChooser = false,
+  }) {
+    final Object args = returnToAccountChooser
+        ? <String, dynamic>{'fromAdd': true, 'returnToChooser': true}
+        : true;
     getIt<GlobalKey<NavigatorState>>(instanceName: index.toString())
         .currentState
         ?.pushNamedAndRemoveUntil(
           Routes.routeLogin,
           (Route<dynamic> route) => false,
-          arguments: true,
+          arguments: args,
         );
   }
 
-  static void _showChooserInSlot(int index) {
-    getIt<GlobalKey<NavigatorState>>(instanceName: index.toString())
-        .currentState
-        ?.pushAndRemoveUntil(
-          changeAccountRootRoute(),
-          (Route<dynamic> route) => false,
-        );
+  /// 从“添加账号”进入的登录页返回切换身份页
+  static void returnToAccountChooser(BuildContext context) {
+    Navigator.of(context).pushAndRemoveUntil(
+      changeAccountRootRoute(),
+      (Route<dynamic> route) => false,
+    );
+  }
+
+  static MultiAccountPageState? _multiPageStateOfSlot(int index) {
+    try {
+      final BuildContext? navContext = getIt<GlobalKey<NavigatorState>>(
+        instanceName: index.toString(),
+      ).currentContext;
+      return navContext?.findAncestorStateOfType<MultiAccountPageState>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 当前账号会话结束后：
+  /// - 还有已登录账号时，默认直接切换到其中一个，避免停留在无法返回的切换页；
+  /// - 没有其他账号时才进入当前槽位的登录页。
+  static void _selectAfterSessionEnd(int index) {
+    final MultiAccountUserInfoViewModel store =
+        getIt<MultiAccountUserInfoViewModel>();
+    final List<int> others = store.activeSlotIndices;
+    if (others.isNotEmpty) {
+      final int target = others.first;
+      final MultiAccountPageState? multiPage =
+          _multiPageStateOfSlot(index) ?? _multiPageStateOfSlot(target);
+      if (multiPage != null) {
+        multiPage.updateIndex(target);
+        return;
+      }
+    }
+    _showLoginInSlot(index);
   }
 
   /// 当前账号退出登录。
@@ -98,17 +133,11 @@ class AccountSession {
     info.clearCurrentInfo(index);
     _resetSlotRuntime(index);
 
-    if (store.hasOtherActiveSlot(index)) {
-      _showChooserInSlot(index);
-    } else {
-      _showLoginInSlot(index);
-    }
+    _selectAfterSessionEnd(index);
   }
 
   /// 401 等会话失效后的统一处理（保留历史凭据，不调用 logout 接口）。
   static void handleSessionExpired(int index) {
-    final MultiAccountUserInfoViewModel store =
-        getIt<MultiAccountUserInfoViewModel>();
     final UserInfoViewModel info = getIt<UserInfoViewModel>(
       instanceName: index.toString(),
     );
@@ -120,11 +149,7 @@ class AccountSession {
     info.clearCurrentInfo(index);
     _resetSlotRuntime(index);
 
-    if (store.hasOtherActiveSlot(index)) {
-      _showChooserInSlot(index);
-    } else {
-      _showLoginInSlot(index);
-    }
+    _selectAfterSessionEnd(index);
   }
 
   /// 从切换身份页移除账号。
@@ -156,7 +181,11 @@ class AccountSession {
   }
 
   /// 打开一个空闲槽位的登录页，用于“添加账号”。
-  static void openAddAccount(BuildContext context) {
+  ///
+  /// 从切换身份页进入时需要 [popCaller] 为 true 移除此页面，
+  /// 否则该页面会残留在旧账号的 Navigator 栈中；之后切回旧账号时会
+  /// 露出添加账号前的旧快照，看起来像少了一个账号。
+  static void openAddAccount(BuildContext context, {bool popCaller = false}) {
     final MultiAccountUserInfoViewModel store =
         getIt<MultiAccountUserInfoViewModel>();
     final int? slot = store.firstFreeSlot();
@@ -167,12 +196,18 @@ class AccountSession {
 
     final MultiAccountPageState? multiPage = context
         .findAncestorStateOfType<MultiAccountPageState>();
+    final NavigatorState? callerNavigator = popCaller
+        ? Navigator.maybeOf(context)
+        : null;
     final UserInfoViewModel info = getIt<UserInfoViewModel>(
       instanceName: slot.toString(),
     );
     info.clearCurrentInfo(slot);
     _resetSlotRuntime(slot);
-    _showLoginInSlot(slot);
+    _showLoginInSlot(slot, returnToAccountChooser: true);
     multiPage?.updateIndex(slot);
+    if (callerNavigator != null && callerNavigator.canPop()) {
+      callerNavigator.pop();
+    }
   }
 }

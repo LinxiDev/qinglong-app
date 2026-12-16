@@ -356,7 +356,7 @@ class ChangeAccountPageState extends ConsumerState<ChangeAccountPage> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        AccountSession.openAddAccount(context);
+        AccountSession.openAddAccount(context, popCaller: !widget.rootChooser);
       },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

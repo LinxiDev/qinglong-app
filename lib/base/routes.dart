@@ -64,9 +64,19 @@ class Routes {
       case routeHomePage:
         return CupertinoPageRoute(builder: (context) => const HomePage());
       case routeLogin:
+        final dynamic loginArgs = settings.arguments;
+        bool fromAdd = false;
+        bool returnToChooser = false;
+        if (loginArgs is bool) {
+          fromAdd = loginArgs;
+        } else if (loginArgs is Map) {
+          fromAdd = loginArgs['fromAdd'] == true;
+          returnToChooser = loginArgs['returnToChooser'] == true;
+        }
         return MaterialPageRoute(
           builder: (context) => LoginPage(
-            fromAddNewAccount: (settings.arguments as bool?) ?? false,
+            fromAddNewAccount: fromAdd,
+            returnToAccountChooser: returnToChooser,
           ),
         );
       case routeDashboard:
