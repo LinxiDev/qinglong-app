@@ -18,6 +18,7 @@
 
 <p>
   <a href="#功能特性">功能特性</a> ·
+  <a href="#界面预览">界面预览</a> ·
   <a href="#系统要求">系统要求</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#下载安装">下载安装</a> ·
@@ -54,6 +55,14 @@
 | ☁️ iCloud 备份 | iOS 端配置与环境变量云备份 |
 | 🌙 深色模式 | 全量适配，跟随系统或手动切换 |
 | 🆕 版本检测 | 基于 GitHub Releases 的 APP 更新提示 |
+
+## 界面预览
+
+| 登录与账号 | 运行概览 | 定时任务 | 环境变量 |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/login.jpg" width="180" alt="登录与账号" /> | <img src="screenshots/dashboard.jpg" width="180" alt="运行概览" /> | <img src="screenshots/crons.jpg" width="180" alt="定时任务" /> | <img src="screenshots/envs.jpg" width="180" alt="环境变量" /> |
+| **配置文件** | **我的页面** | **版本更新** | **关于软件** |
+| <img src="screenshots/config.jpg" width="180" alt="配置文件" /> | <img src="screenshots/me.jpg" width="180" alt="我的页面" /> | <img src="screenshots/update.jpg" width="180" alt="版本更新" /> | <img src="screenshots/about.jpg" width="180" alt="关于软件" /> |
 
 ## 系统要求
 
@@ -138,8 +147,9 @@ qinglong-app/
 │   └── utils/                # 工具类（IDN、SP、日志等）
 ├── test/                     # 单元测试
 ├── integration_test/         # 真实面板集成测试
-├── docs/                     # 开发文档与截图
-├── wiki/                     # Wiki 文档源文件
+├── docs/                     # 本地开发文档（不提交到 GitHub）
+├── screenshots/              # README 展示截图
+├── wiki/                     # Wiki 文档源文件（不提交到 GitHub）
 └── .github/workflows/        # CI/CD 流水线
 ```
 
