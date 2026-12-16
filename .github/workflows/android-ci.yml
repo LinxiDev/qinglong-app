@@ -69,12 +69,31 @@ jobs:
       - name: 单元测试
         run: flutter test
 
-      - name: 补齐 Android SDK 平台
-        # compileSdk 37 取自 permission_handler 13 的要求，runner 镜像未必预装
+      - name: 补齐 Android SDK 平台与 NDK
+        # compileSdk 37 取自 permission_handler 13 的要求；NDK 28.2.13676358 为 Flutter 3.50.0 默认版本
+        # runner 未预装 NDK，交给 Gradle 自动下载偶尔会出现 Zip 损坏，这里显式安装并重试
         run: |
-          SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          NDK_VERSION="28.2.13676358"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
+          installed=0
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" --install \
+              "platforms;android-37.0" \
+              "build-tools;36.0.0" \
+              "ndk;$NDK_VERSION"; then
+              installed=1
+              break
+            fi
+            echo "sdkmanager 安装失败（第 $attempt 次），清理缓存后重试..."
+            rm -rf "$SDK_ROOT/.temp" "$SDK_ROOT/ndk/$NDK_VERSION" "$HOME/.android/cache"
+            sleep 5
+          done
+          if [ "$installed" -ne 1 ]; then
+            echo "Android SDK/NDK 安装失败" >&2
+            exit 1
+          fi
 
       - name: 构建 Release APK
         run: flutter build apk --release
