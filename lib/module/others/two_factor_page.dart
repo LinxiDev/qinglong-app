@@ -6,12 +6,12 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qinglong_app/base/ql_app_bar.dart';
-import 'package:qinglong_app/base/routes.dart';
 import 'package:qinglong_app/base/single_account_page.dart';
 import 'package:qinglong_app/base/theme.dart';
 import 'package:qinglong_app/base/ui/loading_widget.dart';
 import 'package:qinglong_app/main.dart';
 import 'package:qinglong_app/utils/extension.dart';
+import 'package:qinglong_app/base/account_session.dart';
 
 /// 两步验证管理（官方 /user/two-factor/*）
 ///
@@ -147,16 +147,7 @@ class _TwoFactorPageState extends ConsumerState<TwoFactorPage> {
     if (!mounted) {
       return;
     }
-    final int index = SingleAccountPageState.of(context)?.index ?? 0;
-    SingleAccountPageState.ofUserInfo(context).updateToken(
-      index,
-      SingleAccountPageState.ofUserInfo(context).host,
-      "",
-      false,
-      SingleAccountPageState.ofUserInfo(context).alias,
-    );
-    Navigator.of(context)
-        .pushNamedAndRemoveUntil(Routes.routeLogin, (route) => false);
+    AccountSession.logoutCurrentSession(context, notifyServer: false);
   }
 
   void _copy(String? text) {

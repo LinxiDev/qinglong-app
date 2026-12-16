@@ -27,8 +27,17 @@ class ChangeAccountPageState extends ConsumerState<SortAccountPage> {
       String json = jsonEncode(
         getIt<MultiAccountUserInfoViewModel>().tokenBeans,
       );
+      final List<TokenBean> all = (jsonDecode(json) as List)
+          .map((e) => TokenBean.fromJson(e))
+          .toList();
       list.addAll(
-        (jsonDecode(json) as List).map((e) => TokenBean.fromJson(e)).toList(),
+        all.where(
+          (TokenBean e) =>
+              e.host != null &&
+              e.host!.isNotEmpty &&
+              e.token != null &&
+              e.token!.isNotEmpty,
+        ),
       );
     } catch (e) {
       // 忽略异常，保持原有行为
@@ -88,7 +97,7 @@ class ChangeAccountPageState extends ConsumerState<SortAccountPage> {
           children: List.generate(list.length, (int index) {
             final TokenBean e = list[index];
             return Container(
-              key: ValueKey(e.host ?? index),
+              key: ValueKey<String>('sort_${e.host}_${e.userName}_${e.token}'),
               margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: ref.watch(themeProvider).themeColor.settingBgColor(),

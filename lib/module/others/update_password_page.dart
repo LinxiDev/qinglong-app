@@ -9,7 +9,6 @@ import 'package:qinglong_app/base/avatar_revision.dart';
 import 'package:qinglong_app/base/commit_button.dart';
 import 'package:qinglong_app/base/http/http.dart';
 import 'package:qinglong_app/base/ql_app_bar.dart';
-import 'package:qinglong_app/base/routes.dart';
 import 'package:qinglong_app/base/single_account_page.dart';
 import 'package:qinglong_app/base/theme.dart';
 import 'package:qinglong_app/base/ui/lazy_load_state.dart';
@@ -17,6 +16,9 @@ import 'package:qinglong_app/main.dart' show getIt;
 import 'package:qinglong_app/module/home/system_bean.dart';
 import 'package:qinglong_app/module/subscribe/add_subscribe_page.dart';
 import 'package:qinglong_app/utils/extension.dart';
+import 'package:qinglong_app/base/account_session.dart';
+import 'package:qinglong_app/base/multi_account_userinfo_viewmodel.dart';
+import 'package:qinglong_app/base/userinfo_viewmodel.dart';
 
 class UpdatePasswordPage extends ConsumerStatefulWidget {
   const UpdatePasswordPage({super.key});
@@ -315,21 +317,21 @@ class _UpdatePasswordPageState extends ConsumerState<UpdatePasswordPage>
       "更新成功".toast();
 
       if (mounted) {
-        if (!SingleAccountPageState.ofUserInfo(context).useSecretLogined) {
-          if (mounted) {
-            SingleAccountPageState.ofUserInfo(context).updateUserName(
-              SingleAccountPageState.ofUserInfo(context).host ?? "",
-              name,
-              password,
-              false,
-              SingleAccountPageState.ofUserInfo(context).alias,
+        final UserInfoViewModel info = SingleAccountPageState.ofUserInfo(
+          context,
+        );
+        if (!info.useSecretLogined) {
+          final String? oldName = info.userName;
+          final String? host = info.host;
+          if (oldName != null && oldName.isNotEmpty && oldName != name) {
+            getIt<MultiAccountUserInfoViewModel>().removeHistoryAccount(
+              host,
+              userName: oldName,
             );
           }
+          info.updateUserName(host ?? "", name, password, false, info.alias);
         }
-      }
-      if (mounted) {
-        Navigator.of(context)
-            .pushNamedAndRemoveUntil(Routes.routeLogin, (route) => false);
+        AccountSession.logoutCurrentSession(context, notifyServer: false);
       }
     } else {
       response.message.toast();

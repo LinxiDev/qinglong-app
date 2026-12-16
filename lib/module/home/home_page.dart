@@ -23,6 +23,7 @@ import 'package:qinglong_app/utils/login_helper.dart';
 import 'package:qinglong_app/utils/sp_utils.dart';
 import 'package:qinglong_app/utils/utils.dart';
 
+import '../../base/account_session.dart';
 import '../../base/multi_account_userinfo_viewmodel.dart';
 import '../../base/userinfo_viewmodel.dart';
 
@@ -482,10 +483,131 @@ class HomePageState extends ConsumerState<HomePage> {
 
   Widget _buildOtherAccounts() {
     if (!showMask) return const SizedBox.shrink();
-    int count = getIt<MultiAccountUserInfoViewModel>().tokenBeans.length + 1;
-    if (count > MultiAccountUserInfoViewModel.maxAccount) {
-      count = MultiAccountUserInfoViewModel.maxAccount;
+    final MultiAccountUserInfoViewModel store =
+        getIt<MultiAccountUserInfoViewModel>();
+    final List<int> slots = store.activeSlotIndices;
+    final int? freeSlot = store.firstFreeSlot();
+    final ThemeColors themeColor = ref.watch(themeProvider).themeColor;
+
+    final List<Widget> children = <Widget>[];
+    if (SpUtil.getBool(spSingleInstance, defValue: false)) {
+      children.addAll(_buildSingleInstance());
+    } else {
+      for (final int slot in slots) {
+        final UserInfoViewModel userInfo = getIt<UserInfoViewModel>(
+          instanceName: slot.toString(),
+        );
+        final String alias = (userInfo.alias ?? '').trim().isNotEmpty
+            ? userInfo.alias!.trim()
+            : ((userInfo.userName ?? '').trim().isNotEmpty
+                  ? userInfo.userName!.trim()
+                  : (userInfo.host ?? ''));
+        final String host =
+            userInfo.host
+                ?.replaceAll("http://", "")
+                .replaceAll("https://", "") ??
+            "";
+        children.add(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    dismissMask();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      context
+                          .findAncestorStateOfType<MultiAccountPageState>()
+                          ?.updateIndex(slot);
+                    });
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 10,
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          alias.isEmpty ? host : alias,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: themeColor.titleColor(),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (alias.isNotEmpty && host.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            host,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: themeColor.descColor(),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const Divider(indent: 15, height: 1),
+            ],
+          ),
+        );
+      }
+      if (freeSlot != null) {
+        children.add(
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                dismissMask();
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  AccountSession.openAddAccount(context);
+                });
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 12,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(
+                      CupertinoIcons.add,
+                      size: 15,
+                      color: themeColor.titleColor(),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      "添加账户",
+                      style: TextStyle(
+                        color: themeColor.titleColor(),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
     }
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: Container(
@@ -493,125 +615,10 @@ class HomePageState extends ConsumerState<HomePage> {
           maxHeight: MediaQuery.of(context).size.height - kToolbarHeight * 2,
         ),
         decoration: BoxDecoration(
-          color: ref.watch(themeProvider).themeColor.settingBgColor(),
+          color: themeColor.settingBgColor(),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            children: SpUtil.getBool(spSingleInstance, defValue: false) == true
-                ? _buildSingleInstance()
-                : List.generate(count, (index) {
-                    if (index >=
-                            getIt<MultiAccountUserInfoViewModel>()
-                                .tokenBeans
-                                .length ||
-                        (getIt<MultiAccountUserInfoViewModel>()
-                                    .tokenBeans
-                                    .length <
-                                count &&
-                            index == count - 1)) {
-                      return Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () {
-                            dismissMask();
-                            WidgetsBinding.instance.addPostFrameCallback((
-                              timeStamp,
-                            ) {
-                              context
-                                  .findAncestorStateOfType<
-                                    MultiAccountPageState
-                                  >()
-                                  ?.updateIndex(index);
-                            });
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 15,
-                              vertical: 12,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  CupertinoIcons.add,
-                                  size: 15,
-                                  color: ref
-                                      .watch(themeProvider)
-                                      .themeColor
-                                      .titleColor(),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  "添加账户",
-                                  style: TextStyle(
-                                    color: ref
-                                        .watch(themeProvider)
-                                        .themeColor
-                                        .titleColor(),
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                    var userInfo = getIt<UserInfoViewModel>(
-                      instanceName: index.toString(),
-                    );
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () {
-                              dismissMask();
-                              WidgetsBinding.instance.addPostFrameCallback((
-                                timeStamp,
-                              ) {
-                                context
-                                    .findAncestorStateOfType<
-                                      MultiAccountPageState
-                                    >()
-                                    ?.updateIndex(index);
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 15,
-                                vertical: 12,
-                              ),
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                userInfo.host
-                                        ?.replaceAll("http://", "")
-                                        .replaceAll("https://", "") ??
-                                    "",
-                                maxLines: 1,
-                                softWrap: true,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: ref
-                                      .watch(themeProvider)
-                                      .themeColor
-                                      .titleColor(),
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Divider(indent: 15, height: 1),
-                      ],
-                    );
-                  }),
-          ),
-        ),
+        child: SingleChildScrollView(child: Column(children: children)),
       ),
     );
   }

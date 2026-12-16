@@ -3,8 +3,7 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qinglong_app/base/multi_account_userinfo_viewmodel.dart';
-import 'package:qinglong_app/base/routes.dart';
+import 'package:qinglong_app/base/account_session.dart';
 import 'package:qinglong_app/base/single_account_page.dart';
 import 'package:qinglong_app/base/sp_const.dart';
 import 'package:qinglong_app/base/theme.dart';
@@ -620,7 +619,8 @@ class _SettingPageState extends ConsumerState<SettingPage> {
                       useRootNavigator: false,
                       context: context,
                       builder: (context1) => CupertinoAlertDialog(
-                        title: const Text("确认退出登录吗?"),
+                        title: const Text("确认退出当前账号吗?"),
+                        content: const Text("退出后如还有其他已登录账号，将进入身份切换页供你选择。"),
                         actions: [
                           CupertinoDialogAction(
                             child: const Text(
@@ -640,27 +640,7 @@ class _SettingPageState extends ConsumerState<SettingPage> {
                             ),
                             onPressed: () {
                               Navigator.of(context1).pop();
-                              /// 官方提供 POST /user/logout 注销令牌，失败不影响本地退出
-                              SingleAccountPageState.ofApi(context)
-                                  .logout()
-                                  .then((value) {})
-                                  .catchError((e) {});
-                              SingleAccountPageState.ofUserInfo(
-                                context,
-                              ).updateToken(
-                                SingleAccountPageState.of(context)?.index ?? 0,
-                                SingleAccountPageState.ofUserInfo(context).host,
-                                "",
-                                false,
-                                SingleAccountPageState.ofUserInfo(context)
-                                    .alias,
-                              );
-                              Navigator.of(context).pushNamedAndRemoveUntil(
-                                Routes.routeLogin,
-                                (p) {
-                                  return false;
-                                },
-                              );
+                              AccountSession.logoutCurrentSession(context);
                             },
                           ),
                         ],
@@ -680,8 +660,9 @@ class _SettingPageState extends ConsumerState<SettingPage> {
                     showCupertinoDialog(
                       useRootNavigator: false,
                       context: context,
-                      builder: (context) => CupertinoAlertDialog(
-                        title: const Text("确认退出登录并清空账号本地数据吗?"),
+                      builder: (dialogContext) => CupertinoAlertDialog(
+                        title: const Text("确认退出并清空当前账号数据吗?"),
+                        content: const Text("仅清除当前账号保存的本地登录信息，不会影响其他账号。"),
                         actions: [
                           CupertinoDialogAction(
                             child: const Text(
@@ -689,7 +670,7 @@ class _SettingPageState extends ConsumerState<SettingPage> {
                               style: TextStyle(color: Color(0xff999999)),
                             ),
                             onPressed: () {
-                              Navigator.of(context).pop();
+                              Navigator.of(dialogContext).pop();
                             },
                           ),
                           CupertinoDialogAction(
@@ -700,12 +681,10 @@ class _SettingPageState extends ConsumerState<SettingPage> {
                               ),
                             ),
                             onPressed: () {
-                              clearData(context);
-                              Navigator.of(context).pushNamedAndRemoveUntil(
-                                Routes.routeLogin,
-                                (p) {
-                                  return false;
-                                },
+                              Navigator.of(dialogContext).pop();
+                              AccountSession.logoutCurrentSession(
+                                context,
+                                clearLocalData: true,
                               );
                             },
                           ),
@@ -721,14 +700,6 @@ class _SettingPageState extends ConsumerState<SettingPage> {
         ),
       ),
     );
-  }
-
-  void clearData(BuildContext context) {
-    getIt<MultiAccountUserInfoViewModel>().removeHistoryAccount(
-      SingleAccountPageState.ofUserInfo(context).host,
-    );
-    SingleAccountPageState.ofUserInfo(context)
-        .clearCurrentInfo(SingleAccountPageState.of(context)?.index ?? 0);
   }
 
   void _updateVersion(BuildContext context) async {
