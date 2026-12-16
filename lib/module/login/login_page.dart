@@ -21,6 +21,7 @@ import 'package:qinglong_app/utils/utils.dart';
 import 'package:flip_card/flip_card.dart';
 
 import '../others/change_account_page.dart';
+import 'history_account_sheet.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   final bool fromAddNewAccount;
@@ -347,8 +348,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
                             SingleAccountPageState.of(context)
                                 ?.registerHttp(normalizedHost);
                             SingleAccountPageState.ofHttp(context)
-                                    ?.pushedLoginPage =
-                                false;
+                                ?.prepareLogin();
                             Utils.hideKeyBoard(context);
                             if (loginByUserName()) {
                               login(
@@ -403,53 +403,67 @@ class LoginPageState extends ConsumerState<LoginPage> {
                           .historyAccounts
                           .isEmpty)
                       ? const SizedBox(height: 24)
-                      : Center(
-                          child: Material(
-                            color: Colors.transparent,
-                            child: PopupMenuButton<UserInfoBean>(
-                              onSelected: (UserInfoBean result) {
-                                selected(result);
-                              },
-                              itemBuilder: (BuildContext context) =>
-                                  <PopupMenuEntry<UserInfoBean>>[
-                                    ...getIt<MultiAccountUserInfoViewModel>()
-                                        .historyAccounts
-                                        .map(
-                                          (e) => PopupMenuItem<UserInfoBean>(
-                                            value: e,
-                                            child: buildCell(context, e),
-                                          ),
-                                        ),
-                                  ],
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
+                      : Padding(
+                          padding: EdgeInsets.symmetric(horizontal: hPad),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _openHistorySheet,
+                            child: Container(
+                              height: 46,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              decoration: BoxDecoration(
+                                color: themeColor.settingBgColor(),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: dark
+                                      ? const Color(0xFF2E2E31)
+                                      : const Color(0xFFE6E8EC),
                                 ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: primary.withValues(alpha: 0.35),
+                              ),
+                              child: Row(
+                                children: [
+                                  Image.asset(
+                                    "assets/images/icon_history.png",
+                                    fit: BoxFit.cover,
+                                    width: 17,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Image.asset(
-                                      "assets/images/icon_history.png",
-                                      fit: BoxFit.cover,
-                                      width: 16,
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "历史账号",
+                                    style: TextStyle(
+                                      color: themeColor.titleColor(),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      "历史账号",
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      "${getIt<MultiAccountUserInfoViewModel>().historyAccounts.length}",
                                       style: TextStyle(
                                         color: primary,
-                                        fontSize: 13,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    CupertinoIcons.chevron_down,
+                                    size: 14,
+                                    color: themeColor.descColor(),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -626,34 +640,14 @@ class LoginPageState extends ConsumerState<LoginPage> {
     });
   }
 
-  Widget buildCell(BuildContext context, UserInfoBean bean) {
-    return ListTile(
-      title: Text(
-        bean.host ?? "",
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 10.0),
-        child: Text(
-          (bean.alias == null || bean.alias!.isEmpty)
-              ? (bean.userName ?? "")
-              : bean.alias!,
-        ),
-      ),
-      contentPadding: EdgeInsets.zero,
-      trailing: GestureDetector(
-        onTap: () {
-          getIt<MultiAccountUserInfoViewModel>().removeHistoryAccount(
-            bean.host,
-          );
-          Navigator.pop(context);
-
-          setState(() {});
-        },
-        child: const Icon(CupertinoIcons.clear_thick, size: 20),
-      ),
-    );
+  Future<void> _openHistorySheet() async {
+    final UserInfoBean? result = await showHistoryAccountSheet(context);
+    if (!mounted) return;
+    if (result != null) {
+      selected(result);
+    } else {
+      setState(() {});
+    }
   }
 
   void selected(UserInfoBean result) {
@@ -676,7 +670,7 @@ class LoginPageState extends ConsumerState<LoginPage> {
       }
     }
     _aliasController.text = result.alias ?? "";
-    rememberPassword = true;
+    rememberPassword = (result.password ?? "").isNotEmpty;
     setState(() {});
   }
 }
